@@ -1,0 +1,91 @@
+package com.perunec.backend.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import com.perunec.backend.dto.CategoryCreateRequestDto;
+import com.perunec.backend.dto.CategoryResponseDto;
+import com.perunec.backend.dto.CategoryUpdateRequestDto;
+import com.perunec.backend.service.CategoryService;
+
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/categories")
+public class CategoryController {
+
+    private final CategoryService service;
+
+    public CategoryController(
+            CategoryService service
+    ) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<CategoryResponseDto> getAll() {
+
+        return service.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public CategoryResponseDto getById(
+            @PathVariable
+            Long id
+    ) {
+
+        return service.findById(id);
+    }
+
+    @PostMapping
+    public CategoryResponseDto create(
+            @Valid
+            @RequestBody
+            CategoryCreateRequestDto dto
+    ) {
+
+        return service.create(dto);
+    }
+
+    @PutMapping("/{id}")
+    public CategoryResponseDto update(
+            @PathVariable
+            Long id,
+            @Valid
+            @RequestBody
+            CategoryUpdateRequestDto dto
+    ) {
+
+        return service.update(id, dto);
+    }
+
+    @PatchMapping("/{id}/inactive")
+    public CategoryResponseDto deactivate(
+            @PathVariable
+            Long id
+    ) {
+
+        return service.deactivate(id);
+    }
+
+    @PatchMapping("/{id}/active")
+    public CategoryResponseDto activate(
+            @PathVariable
+            Long id
+    ) {
+
+        return service.activate(id);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable
+            Long id
+    ) {
+
+        service.delete(id);
+    }
+}

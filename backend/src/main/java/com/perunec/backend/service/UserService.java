@@ -1,0 +1,237 @@
+package com.perunec.backend.service;
+
+import java.util.List;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import com.perunec.backend.dto.UserCreateRequestDto;
+import com.perunec.backend.dto.UserResponseDto;
+import com.perunec.backend.dto.UserUpdateRequestDto;
+import com.perunec.backend.entity.Role;
+import com.perunec.backend.entity.User;
+import com.perunec.backend.repository.RoleRepository;
+import com.perunec.backend.repository.UserRepository;
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    private final RoleRepository roleRepository;
+
+    private final PasswordEncoder passwordEncoder;
+
+    public UserService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public List<UserResponseDto> findAll() {
+
+        return userRepository
+                .findAll()
+                .stream()
+                .map(user ->
+                        new UserResponseDto(
+                                user.getId(),
+                                user.getFirstName(),
+                                user.getLastName(),
+                                user.getEmail(),
+                                user.getRole().getId(),
+                                user.getRole().getName(),
+                                user.getActive()
+                        )
+                )
+                .toList();
+    }
+
+    public UserResponseDto create(
+            UserCreateRequestDto dto
+    ) {
+
+        if (
+                userRepository.existsByEmail(
+                        dto.getEmail()
+                )
+        ) {
+            throw new RuntimeException(
+                    "El correo ya existe"
+            );
+        }
+
+        Role role =
+                roleRepository.findById(
+                        dto.getRoleId()
+                )
+                .orElseThrow(
+                        () -> new RuntimeException(
+                                "Rol no encontrado"
+                        )
+                );
+
+        User user = new User();
+
+        user.setFirstName(
+                dto.getFirstName()
+        );
+
+        user.setLastName(
+                dto.getLastName()
+        );
+
+        user.setEmail(
+                dto.getEmail()
+        );
+
+        user.setPasswordHash(
+                passwordEncoder.encode(
+                        dto.getPassword()
+                )
+        );
+
+        user.setActive(true);
+
+        user.setRole(role);
+
+        User savedUser =
+                userRepository.save(user);
+
+        return new UserResponseDto(
+                savedUser.getId(),
+                savedUser.getFirstName(),
+                savedUser.getLastName(),
+                savedUser.getEmail(),
+                savedUser.getRole().getId(),
+                savedUser.getRole().getName(),
+                savedUser.getActive()
+        );
+    }
+
+    public UserResponseDto update(
+            Long id,
+            UserUpdateRequestDto dto
+    ) {
+
+        User user = userRepository
+                .findById(id)
+                .orElseThrow(
+                        () -> new RuntimeException(
+                                "Usuario no encontrado"
+                        )
+                );
+
+        userRepository.findByEmail(dto.getEmail())
+                .filter(existing -> !existing.getId().equals(id))
+                .ifPresent(existing -> {
+                    throw new RuntimeException(
+                            "El correo ya existe"
+                    );
+                });
+
+        Role role =
+                roleRepository.findById(
+                        dto.getRoleId()
+                )
+                .orElseThrow(
+                        () -> new RuntimeException(
+                                "Rol no encontrado"
+                        )
+                );
+
+        user.setFirstName(
+                dto.getFirstName()
+        );
+
+        user.setLastName(
+                dto.getLastName()
+        );
+
+        user.setEmail(
+                dto.getEmail()
+        );
+
+        if (dto.getPassword() != null && !dto.getPassword().isEmpty()) {
+            user.setPasswordHash(
+                    passwordEncoder.encode(
+                            dto.getPassword()
+                    )
+            );
+        }
+
+        user.setRole(role);
+
+        User savedUser =
+                userRepository.save(user);
+
+        return new UserResponseDto(
+                savedUser.getId(),
+                savedUser.getFirstName(),
+                savedUser.getLastName(),
+                savedUser.getEmail(),
+                savedUser.getRole().getId(),
+                savedUser.getRole().getName(),
+                savedUser.getActive()
+        );
+    }
+
+    public UserResponseDto deactivate(
+            Long id
+    ) {
+
+        User user = userRepository
+                .findById(id)
+                .orElseThrow(
+                        () -> new RuntimeException(
+                                "Usuario no encontrado"
+                        )
+                );
+
+        user.setActive(false);
+
+        User savedUser =
+                userRepository.save(user);
+
+        return new UserResponseDto(
+                savedUser.getId(),
+                savedUser.getFirstName(),
+                savedUser.getLastName(),
+                savedUser.getEmail(),
+                savedUser.getRole().getId(),
+                savedUser.getRole().getName(),
+                savedUser.getActive()
+        );
+    }
+
+    public UserResponseDto activate(
+            Long id
+    ) {
+
+        User user = userRepository
+                .findById(id)
+                .orElseThrow(
+                        () -> new RuntimeException(
+                                "Usuario no encontrado"
+                        )
+                );
+
+        user.setActive(true);
+
+        User savedUser =
+                userRepository.save(user);
+
+        return new UserResponseDto(
+                savedUser.getId(),
+                savedUser.getFirstName(),
+                savedUser.getLastName(),
+                savedUser.getEmail(),
+                savedUser.getRole().getId(),
+                savedUser.getRole().getName(),
+                savedUser.getActive()
+        );
+    }
+}

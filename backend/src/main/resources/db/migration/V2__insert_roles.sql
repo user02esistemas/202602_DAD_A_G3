@@ -1,0 +1,8 @@
+INSERT INTO roles(name)
+VALUES ('ADMINISTRADOR');
+
+INSERT INTO roles(name)
+VALUES ('PERSONAL');
+
+INSERT INTO roles(name)
+VALUES ('REPARTIDOR');
