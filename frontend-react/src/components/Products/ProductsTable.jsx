@@ -62,8 +62,10 @@ function ProductsTable({
                 xl:items-center
               "
             >
-              <div className="xl:col-span-1 font-semibold text-slate-700">
-                #{product.id}
+              <div className="xl:col-span-1">
+                <span className="inline-flex min-w-[52px] text-sm font-bold text-slate-700">
+                  {product.id}
+                </span>
               </div>
 
               <div className="xl:col-span-1">

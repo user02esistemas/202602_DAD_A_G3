@@ -13,6 +13,7 @@ import {
   getBrands,
   updateBrand,
 } from "@/services/brandService";
+import Pagination from "@/components/common/Pagination";
 
 const initialForm = {
   name: "",
@@ -30,6 +31,8 @@ const getErrorMessage = (error, fallback) => {
 
 function BrandsPage() {
   const [brands, setBrands] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -43,15 +46,16 @@ function BrandsPage() {
 
   useEffect(() => {
     loadBrands();
-  }, []);
+  }, [page]);
 
   const loadBrands = async () => {
     setLoading(true);
     setPageError("");
 
     try {
-      const data = await getBrands();
-      setBrands(data);
+      const data = await getBrands(page);
+      setBrands(data.content);
+      setTotalPages(data.totalPages);
     } catch (error) {
       console.error(error);
       setPageError("No se pudo cargar la lista de marcas");
@@ -192,6 +196,11 @@ function BrandsPage() {
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+        />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
         />
       </div>
 

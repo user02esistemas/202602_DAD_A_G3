@@ -17,6 +17,7 @@ import {
   getProducts,
   updateProduct,
 } from "@/services/productService";
+import Pagination from "@/components/common/Pagination";
 
 const initialForm = {
   name: "",
@@ -46,6 +47,8 @@ function ProductsPage() {
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -60,35 +63,47 @@ function ProductsPage() {
   const [imageFile, setImageFile] = useState(null);
 
   useEffect(() => {
-    loadPageData();
+    loadStaticData();
   }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [page]);
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
     setImageFile(file || null);
   };
 
-  const loadPageData = async () => {
-    setLoading(true);
-    setPageError("");
-
+  const loadStaticData = async () => {
     try {
       const [
-        productsResponse,
         categoriesResponse,
         brandsResponse,
         suppliersResponse,
       ] = await Promise.all([
-        getProducts(),
         getCategories(),
         getBrands(),
         getSuppliers(),
       ]);
 
-      setProducts(productsResponse);
       setCategories(categoriesResponse);
       setBrands(brandsResponse);
       setSuppliers(suppliersResponse);
+    } catch (error) {
+      console.error(error);
+      setPageError("No se pudo cargar la informacion de categorias, marcas o proveedores");
+    }
+  };
+
+  const loadProducts = async () => {
+    setLoading(true);
+    setPageError("");
+
+    try {
+      const productsResponse = await getProducts(page);
+      setProducts(productsResponse.content);
+      setTotalPages(productsResponse.totalPages);
     } catch (error) {
       console.error(error);
       setPageError("No se pudo cargar la informacion de productos");
@@ -202,7 +217,7 @@ function ProductsPage() {
         await createProduct(formData);
       }
 
-      await loadPageData();
+      await loadProducts();
       handleCloseForm();
     } catch (error) {
       console.error(error);
@@ -225,7 +240,7 @@ function ProductsPage() {
         await deactivateProduct(productToChange.id);
       }
 
-      await loadPageData();
+      await loadProducts();
       setProductToChange(null);
     } catch (error) {
       console.error(error);
@@ -285,11 +300,18 @@ function ProductsPage() {
             />
           </motion.div>
         ) : (
-          <ProductsTable
-            products={products}
-            loading={loading}
-            onViewDetails={handleViewDetails}
-          />
+          <>
+            <ProductsTable
+              products={products}
+              loading={loading}
+              onViewDetails={handleViewDetails}
+            />
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </div>
 

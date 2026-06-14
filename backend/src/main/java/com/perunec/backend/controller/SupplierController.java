@@ -1,8 +1,8 @@
 package com.perunec.backend.controller;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.perunec.backend.dto.SupplierCreateRequestDto;
@@ -25,9 +25,14 @@ public class SupplierController {
     }
 
     @GetMapping
-    public List<SupplierResponseDto> getAll() {
-
-        return service.findAll();
+    public ResponseEntity<?> getAll(
+            @RequestParam(required = false)
+            Integer page
+    ) {
+        if (page == null) {
+            return ResponseEntity.ok(service.findAll());
+        }
+        return ResponseEntity.ok(service.findAll(page));
     }
 
     @GetMapping("/{id}")

@@ -1,10 +1,14 @@
 package com.perunec.backend.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.stream.Collectors;
 import com.perunec.backend.dto.ProductCreateRequestDto;
 import com.perunec.backend.dto.ProductResponseDto;
 import com.perunec.backend.dto.ProductUpdateRequestDto;
@@ -24,36 +28,51 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional
 public class ProductService {
 
-        private final ProductRepository productRepository;
-        private final ProductImageRepository productImageRepository;
-        private final CategoryRepository categoryRepository;
-        private final BrandRepository brandRepository;
-        private final SupplierRepository supplierRepository;
-        private final FileStorageService fileStorageService;
+	private static final int DEFAULT_PAGE_SIZE = 10;
 
-        public ProductService(
-                        ProductRepository productRepository,
-                        ProductImageRepository productImageRepository,
-                        CategoryRepository categoryRepository,
-                        BrandRepository brandRepository,
-                        SupplierRepository supplierRepository,
-                        FileStorageService fileStorageService) {
-                this.productRepository = productRepository;
-                this.productImageRepository = productImageRepository;
-                this.categoryRepository = categoryRepository;
-                this.brandRepository = brandRepository;
-                this.supplierRepository = supplierRepository;
-                this.fileStorageService = fileStorageService;
-        }
+	private final ProductRepository productRepository;
+	private final ProductImageRepository productImageRepository;
+	private final CategoryRepository categoryRepository;
+	private final BrandRepository brandRepository;
+	private final SupplierRepository supplierRepository;
+	private final FileStorageService fileStorageService;
 
-        public List<ProductResponseDto> findAll() {
+	public ProductService(
+			ProductRepository productRepository,
+			ProductImageRepository productImageRepository,
+			CategoryRepository categoryRepository,
+			BrandRepository brandRepository,
+			SupplierRepository supplierRepository,
+			FileStorageService fileStorageService) {
+		this.productRepository = productRepository;
+		this.productImageRepository = productImageRepository;
+		this.categoryRepository = categoryRepository;
+		this.brandRepository = brandRepository;
+		this.supplierRepository = supplierRepository;
+		this.fileStorageService = fileStorageService;
+	}
 
-                return productRepository
-                                .findAll()
-                                .stream()
-                                .map(this::toResponse)
-                                .toList();
-        }
+	public List<ProductResponseDto> findAll() {
+		return productRepository.findAll(Sort.by("id").ascending())
+				.stream()
+				.map(this::toResponse)
+				.collect(Collectors.toList());
+	}
+
+	public Page<ProductResponseDto> findAll(
+			int page
+	) {
+
+		Pageable pageable = PageRequest.of(
+				page,
+				DEFAULT_PAGE_SIZE,
+				Sort.by("id").ascending()
+		);
+
+		return productRepository
+				.findAll(pageable)
+				.map(this::toResponse);
+	}
 
         public ProductResponseDto findById(
                         Long id) {

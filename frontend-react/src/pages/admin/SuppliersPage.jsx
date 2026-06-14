@@ -13,6 +13,7 @@ import {
   getSuppliers,
   updateSupplier,
 } from "@/services/supplierService";
+import Pagination from "@/components/common/Pagination";
 
 const initialForm = {
   businessName: "",
@@ -35,6 +36,8 @@ const getErrorMessage = (error, fallback) => {
 
 function SuppliersPage() {
   const [suppliers, setSuppliers] = useState([]);
+  const [page, setPage] = useState(0);
+const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -48,15 +51,16 @@ function SuppliersPage() {
 
   useEffect(() => {
     loadSuppliers();
-  }, []);
+  }, [page]);
 
   const loadSuppliers = async () => {
     setLoading(true);
     setPageError("");
 
     try {
-      const data = await getSuppliers();
-      setSuppliers(data);
+      const data = await getSuppliers(page);
+      setSuppliers(data.content);
+      setTotalPages(data.totalPages);
     } catch (error) {
       console.error(error);
       setPageError("No se pudo cargar la lista de proveedores");
@@ -209,6 +213,11 @@ function SuppliersPage() {
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+        />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
         />
       </div>
 

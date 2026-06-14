@@ -1,7 +1,6 @@
 package com.perunec.backend.controller;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
 import com.perunec.backend.dto.UserCreateRequestDto;
@@ -23,9 +22,12 @@ public class UserController {
     }
 
     @GetMapping
-    public List<UserResponseDto> getAll() {
+    public Page<UserResponseDto> getAll(
+            @RequestParam(defaultValue = "0")
+            int page
+    ) {
 
-        return service.findAll();
+        return service.findAll(page);
 
     }
 

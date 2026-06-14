@@ -3,9 +3,12 @@ import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 
 import PageHeader from "@/components/common/PageHeader";
+import Pagination from "@/components/common/Pagination";
+
 import CategoriesTable from "@/components/Categories/CategoriesTable";
 import CategoryFormModal from "@/components/Categories/CategoryFormModal";
 import CategoryStatusModal from "@/components/Categories/CategoryStatusModal";
+
 import {
   activateCategory,
   createCategory,
@@ -25,11 +28,15 @@ const getErrorMessage = (error, fallback) => {
   if (data.message) return data.message;
 
   const firstValidationMessage = Object.values(data)[0];
+
   return firstValidationMessage || fallback;
 };
 
 function CategoriesPage() {
   const [categories, setCategories] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -43,18 +50,22 @@ function CategoriesPage() {
 
   useEffect(() => {
     loadCategories();
-  }, []);
+  }, [page]);
 
   const loadCategories = async () => {
     setLoading(true);
     setPageError("");
 
     try {
-      const data = await getCategories();
-      setCategories(data);
+      const data = await getCategories(page);
+
+      setCategories(data.content);
+      setTotalPages(data.totalPages);
     } catch (error) {
       console.error(error);
-      setPageError("No se pudo cargar la lista de categorias");
+      setPageError(
+        "No se pudo cargar la lista de categorias",
+      );
     } finally {
       setLoading(false);
     }
@@ -62,7 +73,11 @@ function CategoriesPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
   const handleCreate = () => {
@@ -74,9 +89,11 @@ function CategoriesPage() {
 
   const handleEdit = (category) => {
     setSelectedCategory(category);
+
     setForm({
       name: category.name || "",
     });
+
     setFormError("");
     setShowForm(true);
   };
@@ -117,7 +134,10 @@ function CategoriesPage() {
       };
 
       if (selectedCategory) {
-        await updateCategory(selectedCategory.id, payload);
+        await updateCategory(
+          selectedCategory.id,
+          payload,
+        );
       } else {
         await createCategory(payload);
       }
@@ -126,7 +146,13 @@ function CategoriesPage() {
       handleCloseForm();
     } catch (error) {
       console.error(error);
-      setFormError(getErrorMessage(error, "Error al guardar la categoria"));
+
+      setFormError(
+        getErrorMessage(
+          error,
+          "Error al guardar la categoria",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -149,8 +175,12 @@ function CategoriesPage() {
       setCategoryToChange(null);
     } catch (error) {
       console.error(error);
+
       setConfirmError(
-        getErrorMessage(error, "No se pudo actualizar el estado de la categoria"),
+        getErrorMessage(
+          error,
+          "No se pudo actualizar el estado de la categoria",
+        ),
       );
     } finally {
       setSaving(false);
@@ -194,6 +224,12 @@ function CategoriesPage() {
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+        />
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
         />
       </div>
 

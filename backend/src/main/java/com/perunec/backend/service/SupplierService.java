@@ -1,9 +1,13 @@
 package com.perunec.backend.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.stream.Collectors;
 import com.perunec.backend.dto.SupplierCreateRequestDto;
 import com.perunec.backend.dto.SupplierResponseDto;
 import com.perunec.backend.dto.SupplierUpdateRequestDto;
@@ -12,6 +16,8 @@ import com.perunec.backend.repository.SupplierRepository;
 
 @Service
 public class SupplierService {
+
+    private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final SupplierRepository supplierRepository;
 
@@ -22,12 +28,25 @@ public class SupplierService {
     }
 
     public List<SupplierResponseDto> findAll() {
-
-        return supplierRepository
-                .findAll()
+        return supplierRepository.findAll(Sort.by("id").ascending())
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(Collectors.toList());
+    }
+
+    public Page<SupplierResponseDto> findAll(
+            int page
+    ) {
+
+        Pageable pageable = PageRequest.of(
+                page,
+                DEFAULT_PAGE_SIZE,
+                Sort.by("id").ascending()
+        );
+
+        return supplierRepository
+                .findAll(pageable)
+                .map(this::toResponse);
     }
 
     public SupplierResponseDto findById(

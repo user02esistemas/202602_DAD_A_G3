@@ -15,7 +15,7 @@ function UsersTable({
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div
         className="
-          grid
+          hidden
           grid-cols-12
           gap-4
           border-b
@@ -26,6 +26,7 @@ function UsersTable({
           text-sm
           font-semibold
           text-slate-600
+          md:grid
         "
       >
         <span className="col-span-1">ID</span>
@@ -53,60 +54,56 @@ function UsersTable({
               key={user.id}
               className="
                 grid
-                grid-cols-12
+                grid-cols-1
                 gap-4
-                items-center
                 border-b
                 border-slate-200
                 px-6
-                py-4
+                py-5
                 transition
                 hover:bg-slate-50
+                md:grid-cols-12
+                md:items-center
               "
             >
               {/* ID */}
-              <div className="col-span-1">
+              <div className="md:col-span-1">
                 <span
                   className="
                     inline-flex
-                    items-center
-                    justify-center
-                    rounded-xl
-                    bg-slate-100
-                    px-3
-                    py-1
+                    min-w-[52px]
                     text-sm
                     font-bold
                     text-slate-700
                   "
                 >
-                  #{user.id}
+                  {user.id}
                 </span>
               </div>
 
               {/* Nombre */}
-              <div className="col-span-3 min-w-0">
-                <p className="truncate font-semibold text-slate-900">
+              <div className="md:col-span-3 min-w-0">
+                <p className="font-semibold text-slate-900">
                   {user.firstName} {user.lastName}
                 </p>
               </div>
 
               {/* Correo */}
-              <div className="col-span-3 min-w-0">
-                <p className="truncate text-slate-600">
+              <div className="md:col-span-3 min-w-0">
+                <p className="text-sm text-slate-600">
                   {user.email}
                 </p>
               </div>
 
               {/* Rol */}
-              <div className="col-span-2 min-w-0">
-                <p className="truncate text-slate-700">
+              <div className="md:col-span-2 min-w-0">
+                <p className="text-sm text-slate-700">
                   {user.role}
                 </p>
               </div>
 
               {/* Estado */}
-              <div className="col-span-1">
+              <div className="md:col-span-1">
                 <span
                   className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
                     user.active
@@ -114,14 +111,12 @@ function UsersTable({
                       : "bg-amber-100 text-amber-700"
                   }`}
                 >
-                  {user.active
-                    ? "Activo"
-                    : "Inactivo"}
+                  {user.active ? "Activo" : "Inactivo"}
                 </span>
               </div>
 
               {/* Acciones */}
-              <div className="col-span-2 flex justify-end gap-2">
+              <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
                 {user.active ? (
                   <>
                     <button

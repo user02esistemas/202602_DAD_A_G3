@@ -1,6 +1,9 @@
 package com.perunec.backend.service;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +17,8 @@ import com.perunec.backend.repository.UserRepository;
 
 @Service
 public class UserService {
+
+    private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final UserRepository userRepository;
 
@@ -31,11 +36,18 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public List<UserResponseDto> findAll() {
+    public Page<UserResponseDto> findAll(
+            int page
+    ) {
+
+        Pageable pageable = PageRequest.of(
+                page,
+                DEFAULT_PAGE_SIZE,
+                Sort.by("id").ascending()
+        );
 
         return userRepository
-                .findAll()
-                .stream()
+                .findAll(pageable)
                 .map(user ->
                         new UserResponseDto(
                                 user.getId(),
@@ -46,8 +58,7 @@ public class UserService {
                                 user.getRole().getName(),
                                 user.getActive()
                         )
-                )
-                .toList();
+                );
     }
 
     public UserResponseDto create(

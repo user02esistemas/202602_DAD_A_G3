@@ -1,19 +1,23 @@
 import api from "./api";
 
-export const getProducts = async () => {
-  const response = await api.get("/products");
+export const getProducts = async (page = null) => {
+  const url = page !== null ? `/products?page=${page}` : "/products";
+  const response = await api.get(url);
   return response.data;
 };
 
 export const getProduct = async (id) => {
-  const response = await api.get(`/products/${id}`);
+  const response = await api.get(
+    `/products/${id}`,
+  );
+
   return response.data;
 };
 
 export const createProduct = async (formData) => {
   const response = await api.post(
     "/products",
-    formData
+    formData,
   );
 
   return response.data;
@@ -21,11 +25,11 @@ export const createProduct = async (formData) => {
 
 export const updateProduct = async (
   id,
-  formData
+  formData,
 ) => {
   const response = await api.put(
     `/products/${id}`,
-    formData
+    formData,
   );
 
   return response.data;
@@ -33,7 +37,7 @@ export const updateProduct = async (
 
 export const deactivateProduct = async (id) => {
   const response = await api.patch(
-    `/products/${id}/inactive`
+    `/products/${id}/inactive`,
   );
 
   return response.data;
@@ -41,7 +45,7 @@ export const deactivateProduct = async (id) => {
 
 export const activateProduct = async (id) => {
   const response = await api.patch(
-    `/products/${id}/active`
+    `/products/${id}/active`,
   );
 
   return response.data;

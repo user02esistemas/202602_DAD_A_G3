@@ -1,8 +1,10 @@
 package com.perunec.backend.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import com.perunec.backend.entity.Product;
 
@@ -16,4 +18,7 @@ public interface ProductRepository
     boolean existsBySku(
             String sku
     );
+
+    @Query("SELECT p FROM Product p WHERE p.active = true AND p.stock <= p.minimumStock ORDER BY p.stock ASC")
+    List<Product> findCriticalStock();
 }

@@ -15,6 +15,7 @@ import UsersTable from "../../components/Users/UsersTable";
 import UserFormModal from "../../components/Users/UserFormModal";
 import ConfirmDeactivateModal from "../../components/Users/ConfirmDeactivateModal";
 import ConfirmActivateModal from "../../components/Users/ConfirmActivateModal";
+import Pagination from "@/components/common/Pagination";
 
 const initialForm = {
   firstName: "",
@@ -27,6 +28,8 @@ const initialForm = {
 function UsersPage() {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -41,21 +44,31 @@ function UsersPage() {
   const [form, setForm] = useState(initialForm);
 
   useEffect(() => {
-    loadData();
+    loadRoles();
   }, []);
 
-  const loadData = async () => {
+  useEffect(() => {
+    loadUsers();
+  }, [page]);
+
+  const loadRoles = async () => {
+    try {
+      const rolesData = await api.get("/roles").then((res) => res.data);
+      setRoles(rolesData);
+    } catch (err) {
+      console.error(err);
+      setPageError("No se pudo cargar la lista de roles");
+    }
+  };
+
+  const loadUsers = async () => {
     setLoading(true);
     setPageError("");
 
     try {
-      const [usersData, rolesData] = await Promise.all([
-        getUsers(),
-        api.get("/roles").then((res) => res.data),
-      ]);
-
-      setUsers(usersData);
-      setRoles(rolesData);
+      const data = await getUsers(page);
+      setUsers(data.content);
+      setTotalPages(data.totalPages);
     } catch (err) {
       console.error(err);
       setPageError("No se pudo cargar la lista de usuarios");
@@ -116,7 +129,7 @@ function UsersPage() {
 
     try {
       await activateUser(userToActivate.id);
-      await loadData();
+      await loadUsers();
       setShowActivateConfirm(false);
       setUserToActivate(null);
     } catch (err) {
@@ -137,7 +150,7 @@ function UsersPage() {
 
     try {
       await deactivateUser(userToDeactivate.id);
-      await loadData();
+      await loadUsers();
       setShowConfirm(false);
       setUserToDeactivate(null);
     } catch (err) {
@@ -180,7 +193,7 @@ function UsersPage() {
         await createUser(payload);
       }
 
-      await loadData();
+      await loadUsers();
       setShowForm(false);
       setSelectedUser(null);
       setForm(initialForm);
@@ -244,6 +257,11 @@ function UsersPage() {
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+        />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
         />
       </div>
 

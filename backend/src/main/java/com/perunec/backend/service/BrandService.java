@@ -1,9 +1,13 @@
 package com.perunec.backend.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.stream.Collectors;
 import com.perunec.backend.dto.BrandCreateRequestDto;
 import com.perunec.backend.dto.BrandResponseDto;
 import com.perunec.backend.dto.BrandUpdateRequestDto;
@@ -12,6 +16,8 @@ import com.perunec.backend.repository.BrandRepository;
 
 @Service
 public class BrandService {
+
+    private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final BrandRepository brandRepository;
 
@@ -22,12 +28,25 @@ public class BrandService {
     }
 
     public List<BrandResponseDto> findAll() {
-
-        return brandRepository
-                .findAll()
+        return brandRepository.findAll(Sort.by("id").ascending())
                 .stream()
                 .map(this::toResponse)
-                .toList();
+                .collect(Collectors.toList());
+    }
+
+    public Page<BrandResponseDto> findAll(
+            int page
+    ) {
+
+        Pageable pageable = PageRequest.of(
+                page,
+                DEFAULT_PAGE_SIZE,
+                Sort.by("id").ascending()
+        );
+
+        return brandRepository
+                .findAll(pageable)
+                .map(this::toResponse);
     }
 
     public BrandResponseDto findById(

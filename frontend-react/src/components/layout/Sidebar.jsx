@@ -9,7 +9,8 @@ import {
   Package,
   ShoppingCart,
   Truck,
-  Tags,
+  FolderTree,
+  Award,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
@@ -41,15 +42,15 @@ const menu = [
   {
     name: "Categorias",
     path: "/admin/categories",
-    icon: Tags,
+    icon: FolderTree,
   },
   {
     name: "Marcas",
     path: "/admin/brands",
-    icon: Tags,
+    icon: Award,
   },
   {
-    name: "Ventas",
+    name: "Realizar Venta",
     path: "/shop",
     icon: ShoppingCart,
   },
