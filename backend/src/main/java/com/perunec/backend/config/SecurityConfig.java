@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -48,7 +49,19 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 "/api/auth/**",
+                                "/ws/**",
                                 "/uploads/**"
+                        )
+                        .permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/products",
+                                "/api/products/public",
+                                "/api/products/sugerencias",
+                                "/api/products/*",
+                                "/api/categories",
+                                "/api/brands"
                         )
                         .permitAll()
 
@@ -69,7 +82,8 @@ public class SecurityConfig {
 
         configuration.setAllowedOrigins(
                 List.of(
-                        "http://localhost:5173"));
+                        "http://localhost:5173",
+                        "http://localhost:5174"));
 
         configuration.setAllowedMethods(
                 List.of(

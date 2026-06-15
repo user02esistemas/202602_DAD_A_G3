@@ -2,6 +2,7 @@ package com.perunec.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 
+import com.perunec.backend.dto.ClientRegisterRequestDto;
 import com.perunec.backend.dto.LoginRequestDto;
 import com.perunec.backend.dto.auth.AuthResponseDto;
 import com.perunec.backend.service.AuthService;
@@ -29,5 +30,14 @@ public class AuthController {
 
         return service.login(dto);
 
+    }
+
+    @PostMapping("/register-client")
+    public AuthResponseDto registerClient(
+            @Valid
+            @RequestBody
+            ClientRegisterRequestDto dto
+    ) {
+        return service.registerClient(dto);
     }
 }

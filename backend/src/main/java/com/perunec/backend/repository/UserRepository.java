@@ -13,8 +13,16 @@ public interface UserRepository
             String email
     );
 
+    Optional<User> findByDni(
+            String dni
+    );
+
     boolean existsByEmail(
             String email
+    );
+
+    boolean existsByDni(
+            String dni
     );
 
 }

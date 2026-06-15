@@ -16,13 +16,19 @@ public class AuthResponseDto {
 
     private String role;
 
+    private String phone;
+
+    private String dni;
+
     public AuthResponseDto(
             String token,
             Long id,
             String firstName,
             String lastName,
             String email,
-            String role
+            String role,
+            String phone,
+            String dni
     ) {
         this.token = token;
         this.type = "Bearer";
@@ -31,6 +37,8 @@ public class AuthResponseDto {
         this.lastName = lastName;
         this.email = email;
         this.role = role;
+        this.phone = phone;
+        this.dni = dni;
     }
 
     public String getToken() {
@@ -59,5 +67,13 @@ public class AuthResponseDto {
 
     public String getRole() {
         return role;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getDni() {
+        return dni;
     }
 }

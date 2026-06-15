@@ -10,4 +10,6 @@ public interface SaleRepository
         extends JpaRepository<Sale, Long> {
 
     List<Sale> findBySaleDateAfter(LocalDateTime date);
+
+    List<Sale> findByUserEmailOrderBySaleDateDesc(String email);
 }

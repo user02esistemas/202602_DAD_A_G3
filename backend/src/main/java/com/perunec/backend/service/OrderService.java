@@ -1,0 +1,219 @@
+package com.perunec.backend.service;
+
+import com.perunec.backend.dto.CartItemRequestDto;
+import com.perunec.backend.dto.CheckoutRequestDto;
+import com.perunec.backend.dto.OrderResponseDto;
+import com.perunec.backend.dto.SaleItemResponseDto;
+import com.perunec.backend.dto.ShipmentEventResponseDto;
+import com.perunec.backend.entity.Cart;
+import com.perunec.backend.entity.CartItem;
+import com.perunec.backend.entity.Product;
+import com.perunec.backend.entity.Sale;
+import com.perunec.backend.entity.SaleItem;
+import com.perunec.backend.entity.ShipmentEvent;
+import com.perunec.backend.entity.User;
+import com.perunec.backend.repository.CartRepository;
+import com.perunec.backend.repository.ProductRepository;
+import com.perunec.backend.repository.SaleRepository;
+import com.perunec.backend.repository.ShipmentEventRepository;
+import com.perunec.backend.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@Transactional
+public class OrderService {
+
+    private final SaleRepository saleRepository;
+    private final ProductRepository productRepository;
+    private final UserRepository userRepository;
+    private final CartRepository cartRepository;
+    private final ShipmentEventRepository eventRepository;
+    private final ProductService productService;
+    private final NotificationService notificationService;
+
+    public OrderService(
+            SaleRepository saleRepository,
+            ProductRepository productRepository,
+            UserRepository userRepository,
+            CartRepository cartRepository,
+            ShipmentEventRepository eventRepository,
+            ProductService productService,
+            NotificationService notificationService
+    ) {
+        this.saleRepository = saleRepository;
+        this.productRepository = productRepository;
+        this.userRepository = userRepository;
+        this.cartRepository = cartRepository;
+        this.eventRepository = eventRepository;
+        this.productService = productService;
+        this.notificationService = notificationService;
+    }
+
+    public OrderResponseDto checkout(String email, CheckoutRequestDto dto) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        List<CartItemRequestDto> requestItems = dto.getItems();
+        if (requestItems == null || requestItems.isEmpty()) {
+            requestItems = cartRepository.findByUserEmail(email)
+                    .map(cart -> cart.getItems().stream().map(this::toRequest).toList())
+                    .orElse(List.of());
+        }
+        if (requestItems.isEmpty()) {
+            throw new RuntimeException("El carrito debe contener al menos un producto");
+        }
+
+        Sale sale = new Sale();
+        sale.setUser(user);
+        sale.setPaymentMethod(dto.getPaymentMethod());
+        sale.setStatus("RECIBIDO");
+        sale.setShippingCity(dto.getShippingCity());
+        sale.setShippingAddress(dto.getShippingAddress());
+        sale.setShippingCost(shippingCost(dto.getShippingCity()));
+        sale.setEstimatedDelivery(LocalDateTime.now().plusDays(4));
+        sale.setSaleDate(LocalDateTime.now());
+
+        BigDecimal subtotal = BigDecimal.ZERO;
+        List<SaleItem> saleItems = new ArrayList<>();
+
+        for (CartItemRequestDto itemDto : requestItems) {
+            Product product = productRepository.findById(itemDto.getProductId())
+                    .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+
+            if (!Boolean.TRUE.equals(product.getActive())) {
+                throw new RuntimeException("El producto " + product.getName() + " no esta disponible");
+            }
+            if (product.getStock() < itemDto.getQuantity()) {
+                throw new RuntimeException("Stock insuficiente para " + product.getName());
+            }
+
+            BigDecimal amount = product.getSalePrice().multiply(BigDecimal.valueOf(itemDto.getQuantity()));
+            subtotal = subtotal.add(amount);
+
+            SaleItem item = new SaleItem();
+            item.setSale(sale);
+            item.setProduct(product);
+            item.setProductName(product.getName());
+            item.setQuantity(itemDto.getQuantity());
+            item.setUnitPrice(product.getSalePrice());
+            item.setAmount(amount);
+            saleItems.add(item);
+
+            product.setStock(product.getStock() - itemDto.getQuantity());
+            productRepository.save(product);
+            productService.publishStock(product);
+        }
+
+        sale.setItems(saleItems);
+        sale.setTotalAmount(subtotal.add(sale.getShippingCost()));
+        Sale savedSale = saleRepository.save(sale);
+        addEvent(savedSale, "RECIBIDO", "Pedido registrado y pago recibido.");
+
+        cartRepository.findByUserEmail(email).ifPresent(this::clearCart);
+
+        notificationService.sendOrderEvent(
+                user.getEmail(),
+                "Tu pedido PeruNec #" + savedSale.getId() + " fue recibido",
+                "Hemos recibido tu pedido. Estado actual: RECIBIDO."
+        );
+
+        return toResponse(savedSale);
+    }
+
+    public List<OrderResponseDto> myOrders(String email) {
+        return saleRepository.findByUserEmailOrderBySaleDateDesc(email)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public OrderResponseDto updateStatus(Long saleId, String status) {
+        Sale sale = saleRepository.findById(saleId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
+        sale.setStatus(status);
+        Sale savedSale = saleRepository.save(sale);
+        addEvent(savedSale, status, "Tu pedido cambio a estado: " + status);
+        if (savedSale.getUser() != null) {
+            notificationService.sendOrderEvent(
+                    savedSale.getUser().getEmail(),
+                    "Actualizacion de pedido #" + savedSale.getId(),
+                    "Tu pedido cambio a estado: " + status
+            );
+        }
+        return toResponse(savedSale);
+    }
+
+    private CartItemRequestDto toRequest(CartItem item) {
+        CartItemRequestDto dto = new CartItemRequestDto();
+        dto.setProductId(item.getProduct().getId());
+        dto.setQuantity(item.getQuantity());
+        return dto;
+    }
+
+    private void clearCart(Cart cart) {
+        cart.getItems().clear();
+        cartRepository.save(cart);
+    }
+
+    private void addEvent(Sale sale, String status, String message) {
+        ShipmentEvent event = new ShipmentEvent();
+        event.setSale(sale);
+        event.setStatus(status);
+        event.setMessage(message);
+        eventRepository.save(event);
+    }
+
+    private BigDecimal shippingCost(String city) {
+        if (city == null || city.isBlank()) {
+            return BigDecimal.valueOf(18);
+        }
+        if (city.equalsIgnoreCase("Chiclayo")) {
+            return BigDecimal.valueOf(10);
+        }
+        if (city.equalsIgnoreCase("Lima")) {
+            return BigDecimal.valueOf(15);
+        }
+        return BigDecimal.valueOf(20);
+    }
+
+    private OrderResponseDto toResponse(Sale sale) {
+        List<SaleItemResponseDto> items = sale.getItems().stream()
+                .map(item -> new SaleItemResponseDto(
+                        item.getProduct().getId(),
+                        item.getProductName(),
+                        item.getQuantity(),
+                        item.getUnitPrice(),
+                        item.getAmount()
+                ))
+                .toList();
+
+        List<ShipmentEventResponseDto> events = eventRepository.findBySaleIdOrderByCreatedAtAsc(sale.getId())
+                .stream()
+                .map(event -> new ShipmentEventResponseDto(
+                        event.getStatus(),
+                        event.getMessage(),
+                        event.getCreatedAt()
+                ))
+                .toList();
+
+        return new OrderResponseDto(
+                sale.getId(),
+                sale.getTotalAmount(),
+                sale.getPaymentMethod(),
+                sale.getStatus(),
+                sale.getShippingCity(),
+                sale.getShippingAddress(),
+                sale.getShippingCost(),
+                sale.getSaleDate(),
+                sale.getEstimatedDelivery(),
+                items,
+                events
+        );
+    }
+}

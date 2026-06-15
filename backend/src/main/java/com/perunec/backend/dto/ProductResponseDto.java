@@ -2,6 +2,7 @@ package com.perunec.backend.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class ProductResponseDto {
 
@@ -23,6 +24,9 @@ public class ProductResponseDto {
     private Boolean active;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<String> badges;
+    private BigDecimal regularPrice;
+    private Integer discountPercent;
 
     public ProductResponseDto(
             Long id,
@@ -42,7 +46,10 @@ public class ProductResponseDto {
             String supplierName,
             Boolean active,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            List<String> badges,
+            BigDecimal regularPrice,
+            Integer discountPercent
     ) {
         this.id = id;
         this.name = name;
@@ -62,6 +69,9 @@ public class ProductResponseDto {
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.badges = badges;
+        this.regularPrice = regularPrice;
+        this.discountPercent = discountPercent;
     }
 
     public Long getId() {
@@ -134,5 +144,17 @@ public class ProductResponseDto {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public List<String> getBadges() {
+        return badges;
+    }
+
+    public BigDecimal getRegularPrice() {
+        return regularPrice;
+    }
+
+    public Integer getDiscountPercent() {
+        return discountPercent;
     }
 }

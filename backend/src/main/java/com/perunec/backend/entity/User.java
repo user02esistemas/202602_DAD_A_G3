@@ -33,6 +33,17 @@ public class User {
     private String email;
 
     @Column(
+            length = 20
+    )
+    private String phone;
+
+    @Column(
+            length = 8,
+            unique = true
+    )
+    private String dni;
+
+    @Column(
             name = "password_hash",
             nullable = false
     )
@@ -112,6 +123,26 @@ public class User {
             String email
     ) {
         this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(
+            String phone
+    ) {
+        this.phone = phone;
+    }
+
+    public String getDni() {
+        return dni;
+    }
+
+    public void setDni(
+            String dni
+    ) {
+        this.dni = dni;
     }
 
     public String getPasswordHash() {

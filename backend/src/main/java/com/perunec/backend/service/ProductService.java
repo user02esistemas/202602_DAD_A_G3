@@ -22,6 +22,7 @@ import com.perunec.backend.repository.CategoryRepository;
 import com.perunec.backend.repository.ProductImageRepository;
 import com.perunec.backend.repository.ProductRepository;
 import com.perunec.backend.repository.SupplierRepository;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -36,6 +37,7 @@ public class ProductService {
 	private final BrandRepository brandRepository;
 	private final SupplierRepository supplierRepository;
 	private final FileStorageService fileStorageService;
+	private final SimpMessagingTemplate messagingTemplate;
 
 	public ProductService(
 			ProductRepository productRepository,
@@ -43,18 +45,42 @@ public class ProductService {
 			CategoryRepository categoryRepository,
 			BrandRepository brandRepository,
 			SupplierRepository supplierRepository,
-			FileStorageService fileStorageService) {
+			FileStorageService fileStorageService,
+			SimpMessagingTemplate messagingTemplate) {
 		this.productRepository = productRepository;
 		this.productImageRepository = productImageRepository;
 		this.categoryRepository = categoryRepository;
 		this.brandRepository = brandRepository;
 		this.supplierRepository = supplierRepository;
 		this.fileStorageService = fileStorageService;
+		this.messagingTemplate = messagingTemplate;
 	}
 
 	public List<ProductResponseDto> findAll() {
 		return productRepository.findAll(Sort.by("id").ascending())
 				.stream()
+				.map(this::toResponse)
+				.collect(Collectors.toList());
+	}
+
+	public List<ProductResponseDto> findPublic(String query) {
+		List<Product> products = query == null || query.isBlank()
+				? productRepository.findByActiveTrueOrderByIdAsc()
+				: productRepository.searchPublic(query.trim());
+
+		return products.stream()
+				.map(this::toResponse)
+				.collect(Collectors.toList());
+	}
+
+	public List<ProductResponseDto> suggestions(String query) {
+		if (query == null || query.trim().length() < 3) {
+			return List.of();
+		}
+
+		return productRepository.searchPublic(query.trim())
+				.stream()
+				.limit(5)
 				.map(this::toResponse)
 				.collect(Collectors.toList());
 	}
@@ -154,6 +180,7 @@ public class ProductService {
                                         productImage);
                 }
 
+				publishStock(savedProduct);
                 return toResponse(savedProduct);
         }
 
@@ -237,6 +264,7 @@ public class ProductService {
                                         productImage);
                 }
 
+				publishStock(savedProduct);
                 return toResponse(savedProduct);
         }
 
@@ -249,6 +277,7 @@ public class ProductService {
 
                 Product savedProduct = productRepository.save(product);
 
+				publishStock(savedProduct);
                 return toResponse(savedProduct);
         }
 
@@ -261,6 +290,7 @@ public class ProductService {
 
                 Product savedProduct = productRepository.save(product);
 
+				publishStock(savedProduct);
                 return toResponse(savedProduct);
         }
 
@@ -271,7 +301,8 @@ public class ProductService {
 
                 product.setActive(false);
 
-                productRepository.save(product);
+                Product savedProduct = productRepository.save(product);
+				publishStock(savedProduct);
         }
 
         private Product findProductById(
@@ -330,6 +361,11 @@ public class ProductService {
                                 .map(ProductImage::getImageUrl)
                                 .orElse(null);
 
+				List<String> badges = buildBadges(product);
+				java.math.BigDecimal regularPrice = product.getSalePrice()
+								.multiply(java.math.BigDecimal.valueOf(1.20))
+								.setScale(2, java.math.RoundingMode.HALF_UP);
+
                 return new ProductResponseDto(
                                 product.getId(),
                                 product.getName(),
@@ -348,7 +384,35 @@ public class ProductService {
                                 supplierName,
                                 product.getActive(),
                                 product.getCreatedAt(),
-                                product.getUpdatedAt());
+                                product.getUpdatedAt(),
+								badges,
+								regularPrice,
+								20);
         }
+
+		public void publishStock(Product product) {
+			messagingTemplate.convertAndSend(
+					"/topic/product-stock",
+					new StockUpdateMessage(product.getId(), product.getStock())
+			);
+		}
+
+		private List<String> buildBadges(Product product) {
+			java.util.ArrayList<String> badges = new java.util.ArrayList<>();
+			badges.add("-20%");
+			if (product.getSalePrice().compareTo(java.math.BigDecimal.valueOf(500)) >= 0) {
+				badges.add("Envio gratis");
+			}
+			if (product.getStock() <= product.getMinimumStock()) {
+				badges.add("Stock limitado");
+			}
+			if (product.getId() != null && product.getId() % 3 == 0) {
+				badges.add("Mas vendido");
+			}
+			return badges;
+		}
+
+		public record StockUpdateMessage(Long productId, Integer stock) {
+		}
 
 }

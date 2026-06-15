@@ -6,6 +6,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 import com.perunec.backend.dto.ProductCreateRequestDto;
 import com.perunec.backend.dto.ProductResponseDto;
 import com.perunec.backend.dto.ProductUpdateRequestDto;
@@ -28,12 +30,33 @@ public class ProductController {
     @GetMapping
     public ResponseEntity<?> getAll(
             @RequestParam(required = false)
-            Integer page
+            Integer page,
+            @RequestParam(required = false)
+            String buscar
     ) {
+        if (buscar != null) {
+            return ResponseEntity.ok(service.findPublic(buscar));
+        }
         if (page == null) {
             return ResponseEntity.ok(service.findAll());
         }
         return ResponseEntity.ok(service.findAll(page));
+    }
+
+    @GetMapping("/public")
+    public List<ProductResponseDto> publicProducts(
+            @RequestParam(required = false)
+            String buscar
+    ) {
+        return service.findPublic(buscar);
+    }
+
+    @GetMapping("/sugerencias")
+    public List<ProductResponseDto> suggestions(
+            @RequestParam
+            String query
+    ) {
+        return service.suggestions(query);
     }
 
     @GetMapping("/{id}")
