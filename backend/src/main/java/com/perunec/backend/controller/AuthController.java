@@ -40,4 +40,13 @@ public class AuthController {
     ) {
         return service.registerClient(dto);
     }
+
+    @PostMapping("/google")
+    public AuthResponseDto googleLogin(
+            @Valid
+            @RequestBody
+            com.perunec.backend.dto.GoogleLoginRequestDto dto
+    ) {
+        return service.loginWithGoogle(dto);
+    }
 }

@@ -1,0 +1,121 @@
+import React, { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Minus } from "lucide-react";
+import { useCart } from "../context/CartContext";
+import { useStockSocket } from "../hooks/useStockSocket";
+import api, { imageUrl } from "../api";
+import { fallbackImage, money } from "../utils/format";
+import { Layout } from "../components/Layout";
+import { EmptyState } from "../components/EmptyState";
+
+export function ProductDetailPage() {
+  const { id } = useParams();
+  const { add } = useCart();
+  const [product, setProduct] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  // Zoom magnification state
+  const [zoomStyle, setZoomStyle] = useState({ display: "none" });
+
+  useEffect(() => {
+    api.get(`/products/${id}`).then(({ data }) => setProduct(data)).catch(() => setProduct(null));
+  }, [id]);
+
+  useStockSocket((message) => {
+    if (Number(message.productId) === Number(id)) {
+      setProduct((current) => (current ? { ...current, stock: message.stock } : current));
+    }
+  });
+
+  const imagesList = (product?.images && product.images.length > 0)
+    ? product.images
+    : (product ? [{ imageUrl: product.imageUrl, isPrimary: true }] : []);
+
+  const safeImageIndex = activeImageIndex < imagesList.length ? activeImageIndex : 0;
+  const activeImage = imagesList[safeImageIndex]?.imageUrl || product?.imageUrl;
+
+  const handleMouseMove = (e) => {
+    if (!product) return;
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - left) / width) * 100;
+    const y = ((e.clientY - top) / height) * 100;
+    setZoomStyle({
+      display: "block",
+      backgroundImage: `url(${imageUrl(activeImage) || fallbackImage(product.name)})`,
+      backgroundPosition: `${x}% ${y}%`,
+      backgroundSize: "220%"
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setZoomStyle({ display: "none" });
+  };
+
+  if (!product) {
+    return <Layout><EmptyState title="Producto no disponible" text="El producto aparecerá cuando exista en el sistema interno." /></Layout>;
+  }
+
+  const isLowStock = product.stock > 0 && product.stock <= (product.minimumStock || 3);
+  const regularPrice = Number(product.regularPrice || product.salePrice);
+  const hasDiscount = regularPrice > Number(product.salePrice);
+
+  return (
+    <Layout>
+      <section className="detail">
+        <div className="gallery">
+          <div className="thumbs">
+            {imagesList.map((img, i) => (
+              <img
+                key={img.id || i}
+                src={imageUrl(img.imageUrl) || fallbackImage(product.name)}
+                alt={`Miniatura ${i + 1}`}
+                onClick={() => setActiveImageIndex(i)}
+                style={{
+                  cursor: "pointer",
+                  borderColor: safeImageIndex === i ? "#e31a22" : "#e4e8f0",
+                  objectFit: "cover"
+                }}
+              />
+            ))}
+          </div>
+          <div
+            className="main-photo-container"
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+          >
+            <img className="main-photo" src={imageUrl(activeImage) || fallbackImage(product.name)} alt={product.name} />
+            <div className="zoom-lens" style={zoomStyle} />
+          </div>
+        </div>
+        <div className="buy-box">
+          {product.badges && product.badges.length > 0 && (
+            <div className="badges inline">
+              {product.badges.map((badge) => <span key={badge}>{badge}</span>)}
+            </div>
+          )}
+          <h1>{product.name}</h1>
+          <p className="muted">{product.brandName} · SKU {product.sku}</p>
+          <div style={{ margin: "22px 0 12px" }}>
+            {hasDiscount && <del style={{ color: "#9ca3af", marginRight: "10px" }}>{money(regularPrice)}</del>}
+            <strong className="big-price" style={{ display: "inline-block", margin: 0 }}>{money(product.salePrice)}</strong>
+          </div>
+          <p className={product.stock === 0 ? "stock warn" : isLowStock ? "stock warn" : "stock"} style={{ color: product.stock === 0 || isLowStock ? "#d97706" : "#047857" }}>
+            {product.stock === 0
+              ? "Stock agotado"
+              : isLowStock
+              ? `⚠ ¡Solo quedan ${product.stock} unidades disponibles!`
+              : `Stock disponible: ${product.stock} unidades`}
+          </p>
+          <div className="stepper-control">
+            <button onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus /></button>
+            <span>{quantity}</span>
+            <button disabled={quantity >= product.stock} onClick={() => setQuantity(quantity + 1)}>+</button>
+          </div>
+          <button className="primary wide" disabled={!product.stock} onClick={() => add(product, quantity)}>AGREGAR AL CARRITO</button>
+          <p style={{ marginTop: "20px" }}>{product.description || "Ficha técnica pendiente de registrar desde el sistema interno."}</p>
+        </div>
+      </section>
+    </Layout>
+  );
+}

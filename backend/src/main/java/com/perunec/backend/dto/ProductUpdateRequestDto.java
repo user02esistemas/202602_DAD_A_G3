@@ -1,6 +1,7 @@
 package com.perunec.backend.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -9,6 +10,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class ProductUpdateRequestDto {
+
+    private List<Long> deleteImageIds;
+
 
     @NotBlank(
             message = "El nombre es obligatorio"
@@ -83,6 +87,8 @@ public class ProductUpdateRequestDto {
     private Long brandId;
 
     private Long supplierId;
+    private Integer discountPercent = 0;
+    private Boolean freeShipping = false;
 
     public ProductUpdateRequestDto() {
     }
@@ -185,5 +191,31 @@ public class ProductUpdateRequestDto {
             Long supplierId
     ) {
         this.supplierId = supplierId;
+    }
+
+    public List<Long> getDeleteImageIds() {
+        return deleteImageIds;
+    }
+
+    public void setDeleteImageIds(
+            List<Long> deleteImageIds
+    ) {
+        this.deleteImageIds = deleteImageIds;
+    }
+
+    public Integer getDiscountPercent() {
+        return discountPercent;
+    }
+
+    public void setDiscountPercent(Integer discountPercent) {
+        this.discountPercent = discountPercent;
+    }
+
+    public Boolean getFreeShipping() {
+        return freeShipping;
+    }
+
+    public void setFreeShipping(Boolean freeShipping) {
+        this.freeShipping = freeShipping;
     }
 }

@@ -95,6 +95,18 @@ public class Product {
     private Boolean active;
 
     @Column(
+            name = "discount_percent",
+            nullable = false
+    )
+    private Integer discountPercent = 0;
+
+    @Column(
+            name = "free_shipping",
+            nullable = false
+    )
+    private Boolean freeShipping = false;
+
+    @Column(
             name = "created_at",
             nullable = false
     )
@@ -244,5 +256,21 @@ public class Product {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Integer getDiscountPercent() {
+        return discountPercent;
+    }
+
+    public void setDiscountPercent(Integer discountPercent) {
+        this.discountPercent = discountPercent;
+    }
+
+    public Boolean getFreeShipping() {
+        return freeShipping;
+    }
+
+    public void setFreeShipping(Boolean freeShipping) {
+        this.freeShipping = freeShipping;
     }
 }

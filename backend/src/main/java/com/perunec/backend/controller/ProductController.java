@@ -82,13 +82,20 @@ public class ProductController {
                     value = "image",
                     required = false
             )
-            MultipartFile image
+            MultipartFile image,
+
+            @RequestPart(
+                    value = "additionalImages",
+                    required = false
+            )
+            MultipartFile[] additionalImages
 
     ) {
 
         return service.create(
                 dto,
-                image
+                image,
+                additionalImages
         );
 
     }
@@ -110,14 +117,21 @@ public class ProductController {
                     value = "image",
                     required = false
             )
-            MultipartFile image
+            MultipartFile image,
+
+            @RequestPart(
+                    value = "additionalImages",
+                    required = false
+            )
+            MultipartFile[] additionalImages
 
     ) {
 
         return service.update(
                 id,
                 dto,
-                image
+                image,
+                additionalImages
         );
 
     }

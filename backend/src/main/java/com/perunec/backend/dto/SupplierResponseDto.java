@@ -24,6 +24,8 @@ public class SupplierResponseDto {
 
     private LocalDateTime updatedAt;
 
+    private java.util.List<Long> categoryIds;
+
     public SupplierResponseDto(
             Long id,
             String businessName,
@@ -34,7 +36,8 @@ public class SupplierResponseDto {
             String address,
             Boolean active,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            java.util.List<Long> categoryIds
     ) {
         this.id = id;
         this.businessName = businessName;
@@ -46,6 +49,7 @@ public class SupplierResponseDto {
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.categoryIds = categoryIds;
     }
 
     public Long getId() {
@@ -86,5 +90,9 @@ public class SupplierResponseDto {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public java.util.List<Long> getCategoryIds() {
+        return categoryIds;
     }
 }

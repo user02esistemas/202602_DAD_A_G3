@@ -1,0 +1,11 @@
+CREATE TABLE carousel_slides (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255),
+    subtitle VARCHAR(255),
+    link VARCHAR(255),
+    image_url VARCHAR(255) NOT NULL,
+    order_index INT NOT NULL DEFAULT 0,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

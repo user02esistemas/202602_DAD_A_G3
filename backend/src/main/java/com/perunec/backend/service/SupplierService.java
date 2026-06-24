@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,19 +13,25 @@ import com.perunec.backend.dto.SupplierCreateRequestDto;
 import com.perunec.backend.dto.SupplierResponseDto;
 import com.perunec.backend.dto.SupplierUpdateRequestDto;
 import com.perunec.backend.entity.Supplier;
+import com.perunec.backend.entity.Category;
 import com.perunec.backend.repository.SupplierRepository;
+import com.perunec.backend.repository.CategoryRepository;
 
 @Service
+@Transactional
 public class SupplierService {
 
     private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final SupplierRepository supplierRepository;
+    private final CategoryRepository categoryRepository;
 
     public SupplierService(
-            SupplierRepository supplierRepository
+            SupplierRepository supplierRepository,
+            CategoryRepository categoryRepository
     ) {
         this.supplierRepository = supplierRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     public List<SupplierResponseDto> findAll() {
@@ -169,6 +176,13 @@ public class SupplierService {
         supplier.setAddress(
                 dto.getAddress()
         );
+
+        if (dto.getCategoryIds() != null && !dto.getCategoryIds().isEmpty()) {
+            java.util.List<Category> categories = categoryRepository.findAllById(dto.getCategoryIds());
+            supplier.setCategories(new java.util.HashSet<>(categories));
+        } else {
+            supplier.setCategories(new java.util.HashSet<>());
+        }
     }
 
     private void applyData(
@@ -199,11 +213,21 @@ public class SupplierService {
         supplier.setAddress(
                 dto.getAddress()
         );
+
+        if (dto.getCategoryIds() != null) {
+            java.util.List<Category> categories = categoryRepository.findAllById(dto.getCategoryIds());
+            supplier.setCategories(new java.util.HashSet<>(categories));
+        } else {
+            supplier.setCategories(new java.util.HashSet<>());
+        }
     }
 
     private SupplierResponseDto toResponse(
             Supplier supplier
     ) {
+        java.util.List<Long> categoryIds = supplier.getCategories() != null
+                ? supplier.getCategories().stream().map(Category::getId).collect(Collectors.toList())
+                : new java.util.ArrayList<>();
 
         return new SupplierResponseDto(
                 supplier.getId(),
@@ -215,7 +239,8 @@ public class SupplierService {
                 supplier.getAddress(),
                 supplier.getActive(),
                 supplier.getCreatedAt(),
-                supplier.getUpdatedAt()
+                supplier.getUpdatedAt(),
+                categoryIds
         );
     }
 }

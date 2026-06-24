@@ -113,6 +113,71 @@ public class AuthService {
         );
     }
 
+    public AuthResponseDto loginWithGoogle(com.perunec.backend.dto.GoogleLoginRequestDto dto) {
+        String url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + dto.getIdToken();
+        org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
+        try {
+            java.util.Map<?, ?> payload = restTemplate.getForObject(url, java.util.Map.class);
+            if (payload == null || payload.containsKey("error")) {
+                throw new RuntimeException("Token de Google invalido");
+            }
+            String email = (String) payload.get("email");
+            String firstName = (String) payload.get("given_name");
+            String lastName = (String) payload.get("family_name");
+            if (lastName == null) lastName = "Usuario Google";
+            if (firstName == null) firstName = "Google";
+
+            java.util.Optional<User> optionalUser = userRepository.findByEmail(email.toLowerCase());
+            User user;
+            if (optionalUser.isPresent()) {
+                user = optionalUser.get();
+            } else {
+                Role clientRole = roleRepository
+                        .findByName("CLIENTE")
+                        .orElseThrow(() -> new RuntimeException("El rol CLIENTE no existe"));
+
+                user = new User();
+                user.setFirstName(firstName);
+                user.setLastName(lastName);
+                user.setEmail(email.toLowerCase());
+                user.setPhone("999999999");
+                user.setActive(true);
+                user.setRole(clientRole);
+                user.setPasswordHash(passwordEncoder.encode("GooglePassword123"));
+
+                String sub = (String) payload.get("sub");
+                String dni = sub.replaceAll("\\D", "");
+                if (dni.length() > 8) {
+                    dni = dni.substring(0, 8);
+                } else {
+                    dni = String.format("%08d", new java.util.Random().nextInt(100000000));
+                }
+                while (userRepository.existsByDni(dni)) {
+                    dni = String.format("%08d", new java.util.Random().nextInt(100000000));
+                }
+                user.setDni(dni);
+
+                user = userRepository.save(user);
+            }
+
+            String token = jwtService.generateToken(user.getEmail());
+
+            return new AuthResponseDto(
+                    token,
+                    user.getId(),
+                    user.getFirstName(),
+                    user.getLastName(),
+                    user.getEmail(),
+                    user.getRole().getName(),
+                    user.getPhone(),
+                    user.getDni()
+            );
+
+        } catch (Exception e) {
+            throw new RuntimeException("Error al autenticar con Google: " + e.getMessage());
+        }
+    }
+
     private java.util.Optional<User> findByEmailOrDni(String identifier) {
         String value = identifier == null ? "" : identifier.trim();
         if (value.matches("\\d{8}")) {

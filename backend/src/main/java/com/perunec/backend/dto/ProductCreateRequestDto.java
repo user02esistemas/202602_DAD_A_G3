@@ -83,6 +83,8 @@ public class ProductCreateRequestDto {
     private Long brandId;
 
     private Long supplierId;
+    private Integer discountPercent = 0;
+    private Boolean freeShipping = false;
 
     public ProductCreateRequestDto() {
     }
@@ -185,5 +187,21 @@ public class ProductCreateRequestDto {
             Long supplierId
     ) {
         this.supplierId = supplierId;
+    }
+
+    public Integer getDiscountPercent() {
+        return discountPercent;
+    }
+
+    public void setDiscountPercent(Integer discountPercent) {
+        this.discountPercent = discountPercent;
+    }
+
+    public Boolean getFreeShipping() {
+        return freeShipping;
+    }
+
+    public void setFreeShipping(Boolean freeShipping) {
+        this.freeShipping = freeShipping;
     }
 }

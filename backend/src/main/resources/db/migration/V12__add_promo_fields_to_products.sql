@@ -1,0 +1,2 @@
+ALTER TABLE products ADD COLUMN discount_percent INT DEFAULT 0;
+ALTER TABLE products ADD COLUMN free_shipping BOOLEAN DEFAULT FALSE;

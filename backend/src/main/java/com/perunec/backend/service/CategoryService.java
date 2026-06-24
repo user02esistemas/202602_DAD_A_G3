@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,19 +13,25 @@ import com.perunec.backend.dto.CategoryCreateRequestDto;
 import com.perunec.backend.dto.CategoryResponseDto;
 import com.perunec.backend.dto.CategoryUpdateRequestDto;
 import com.perunec.backend.entity.Category;
+import com.perunec.backend.entity.Brand;
 import com.perunec.backend.repository.CategoryRepository;
+import com.perunec.backend.repository.BrandRepository;
 
 @Service
+@Transactional
 public class CategoryService {
 
     private static final int DEFAULT_PAGE_SIZE = 10;
 
     private final CategoryRepository categoryRepository;
+    private final BrandRepository brandRepository;
 
     public CategoryService(
-            CategoryRepository categoryRepository
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository
     ) {
         this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
     }
 
     public List<CategoryResponseDto> findAll() {
@@ -79,6 +86,11 @@ public class CategoryService {
         category.setName(name);
         category.setActive(true);
 
+        if (dto.getBrandIds() != null && !dto.getBrandIds().isEmpty()) {
+            java.util.List<Brand> brands = brandRepository.findAllById(dto.getBrandIds());
+            category.setBrands(new java.util.HashSet<>(brands));
+        }
+
         Category savedCategory =
                 categoryRepository.save(category);
 
@@ -105,6 +117,13 @@ public class CategoryService {
                 });
 
         category.setName(name);
+
+        if (dto.getBrandIds() != null) {
+            java.util.List<Brand> brands = brandRepository.findAllById(dto.getBrandIds());
+            category.setBrands(new java.util.HashSet<>(brands));
+        } else {
+            category.setBrands(new java.util.HashSet<>());
+        }
 
         Category savedCategory =
                 categoryRepository.save(category);
@@ -174,13 +193,17 @@ public class CategoryService {
     private CategoryResponseDto toResponse(
             Category category
     ) {
+        java.util.List<Long> brandIds = category.getBrands() != null
+                ? category.getBrands().stream().map(Brand::getId).collect(Collectors.toList())
+                : new java.util.ArrayList<>();
 
         return new CategoryResponseDto(
                 category.getId(),
                 category.getName(),
                 category.getActive(),
                 category.getCreatedAt(),
-                category.getUpdatedAt()
+                category.getUpdatedAt(),
+                brandIds
         );
     }
 }

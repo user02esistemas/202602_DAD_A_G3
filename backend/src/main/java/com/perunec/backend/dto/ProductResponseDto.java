@@ -27,6 +27,8 @@ public class ProductResponseDto {
     private List<String> badges;
     private BigDecimal regularPrice;
     private Integer discountPercent;
+    private Boolean freeShipping;
+    private List<ProductImageDto> images;
 
     public ProductResponseDto(
             Long id,
@@ -49,7 +51,9 @@ public class ProductResponseDto {
             LocalDateTime updatedAt,
             List<String> badges,
             BigDecimal regularPrice,
-            Integer discountPercent
+            Integer discountPercent,
+            Boolean freeShipping,
+            List<ProductImageDto> images
     ) {
         this.id = id;
         this.name = name;
@@ -72,6 +76,8 @@ public class ProductResponseDto {
         this.badges = badges;
         this.regularPrice = regularPrice;
         this.discountPercent = discountPercent;
+        this.freeShipping = freeShipping;
+        this.images = images;
     }
 
     public Long getId() {
@@ -156,5 +162,53 @@ public class ProductResponseDto {
 
     public Integer getDiscountPercent() {
         return discountPercent;
+    }
+
+    public Boolean getFreeShipping() {
+        return freeShipping;
+    }
+
+    public void setFreeShipping(Boolean freeShipping) {
+        this.freeShipping = freeShipping;
+    }
+
+    public List<ProductImageDto> getImages() {
+        return images;
+    }
+
+    public static class ProductImageDto {
+        private Long id;
+        private String imageUrl;
+        private Boolean isPrimary;
+
+        public ProductImageDto(Long id, String imageUrl, Boolean isPrimary) {
+            this.id = id;
+            this.imageUrl = imageUrl;
+            this.isPrimary = isPrimary;
+        }
+
+        public Long getId() {
+            return id;
+        }
+
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        public String getImageUrl() {
+            return imageUrl;
+        }
+
+        public void setImageUrl(String imageUrl) {
+            this.imageUrl = imageUrl;
+        }
+
+        public Boolean getIsPrimary() {
+            return isPrimary;
+        }
+
+        public void setIsPrimary(Boolean isPrimary) {
+            this.isPrimary = isPrimary;
+        }
     }
 }

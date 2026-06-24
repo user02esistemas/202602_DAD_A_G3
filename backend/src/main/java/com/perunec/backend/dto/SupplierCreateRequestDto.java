@@ -110,4 +110,14 @@ public class SupplierCreateRequestDto {
     ) {
         this.address = address;
     }
+
+    private java.util.List<Long> categoryIds;
+
+    public java.util.List<Long> getCategoryIds() {
+        return categoryIds;
+    }
+
+    public void setCategoryIds(java.util.List<Long> categoryIds) {
+        this.categoryIds = categoryIds;
+    }
 }

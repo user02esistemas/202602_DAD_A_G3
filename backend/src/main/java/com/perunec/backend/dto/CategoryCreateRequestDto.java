@@ -14,6 +14,8 @@ public class CategoryCreateRequestDto {
     )
     private String name;
 
+    private java.util.List<Long> brandIds;
+
     public CategoryCreateRequestDto() {
     }
 
@@ -25,5 +27,13 @@ public class CategoryCreateRequestDto {
             String name
     ) {
         this.name = name;
+    }
+
+    public java.util.List<Long> getBrandIds() {
+        return brandIds;
+    }
+
+    public void setBrandIds(java.util.List<Long> brandIds) {
+        this.brandIds = brandIds;
     }
 }

@@ -110,7 +110,8 @@ public class ProductService {
 
         public ProductResponseDto create(
                         ProductCreateRequestDto dto,
-                        MultipartFile image) {
+                        MultipartFile image,
+                        MultipartFile[] additionalImages) {
 
                 if (productRepository.existsBySku(
                                 dto.getSku())) {
@@ -156,6 +157,8 @@ public class ProductService {
                 }
 
                 product.setActive(true);
+                product.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0);
+                product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
 
                 Product savedProduct = productRepository.save(product);
 
@@ -180,14 +183,28 @@ public class ProductService {
                                         productImage);
                 }
 
+                if (additionalImages != null && additionalImages.length > 0) {
+                        for (MultipartFile addImg : additionalImages) {
+                                if (addImg != null && !addImg.isEmpty()) {
+                                        String addUrl = fileStorageService.saveFile(addImg);
+                                        ProductImage productImage = new ProductImage();
+                                        productImage.setProduct(savedProduct);
+                                        productImage.setImageUrl(addUrl);
+                                        productImage.setIsPrimary(false);
+                                        productImageRepository.save(productImage);
+                                }
+                        }
+                }
+
 				publishStock(savedProduct);
                 return toResponse(savedProduct);
         }
 
-        public ProductResponseDto update(
+         public ProductResponseDto update(
                         Long id,
                         ProductUpdateRequestDto dto,
-                        MultipartFile image) {
+                        MultipartFile image,
+                        MultipartFile[] additionalImages) {
 
                 Product product = findProductById(id);
 
@@ -235,7 +252,21 @@ public class ProductService {
                         product.setSupplier(null);
                 }
 
+                product.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0);
+                product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
+
                 Product savedProduct = productRepository.save(product);
+
+                // Procesar eliminación de imágenes secundarias
+                if (dto.getDeleteImageIds() != null && !dto.getDeleteImageIds().isEmpty()) {
+                        for (Long imageId : dto.getDeleteImageIds()) {
+                                productImageRepository.findById(imageId).ifPresent(img -> {
+                                        if (img.getProduct().getId().equals(savedProduct.getId())) {
+                                                productImageRepository.delete(img);
+                                        }
+                                });
+                        }
+                }
 
                 if (image != null
                                 && !image.isEmpty()) {
@@ -262,6 +293,19 @@ public class ProductService {
 
                         productImageRepository.save(
                                         productImage);
+                }
+
+                if (additionalImages != null && additionalImages.length > 0) {
+                        for (MultipartFile addImg : additionalImages) {
+                                if (addImg != null && !addImg.isEmpty()) {
+                                        String addUrl = fileStorageService.saveFile(addImg);
+                                        ProductImage productImage = new ProductImage();
+                                        productImage.setProduct(savedProduct);
+                                        productImage.setImageUrl(addUrl);
+                                        productImage.setIsPrimary(false);
+                                        productImageRepository.save(productImage);
+                                }
+                        }
                 }
 
 				publishStock(savedProduct);
@@ -355,16 +399,31 @@ public class ProductService {
                         supplierName = product.getSupplier().getBusinessName();
                 }
 
-                String imageUrl = productImageRepository
-                                .findByProductIdAndIsPrimaryTrue(
-                                                product.getId())
+                List<ProductImage> allImages = productImageRepository
+                                .findByProductId(product.getId());
+
+                String imageUrl = allImages.stream()
+                                .filter(ProductImage::getIsPrimary)
                                 .map(ProductImage::getImageUrl)
+                                .findFirst()
                                 .orElse(null);
 
+                List<ProductResponseDto.ProductImageDto> imageDtos = allImages.stream()
+                                .map(img -> new ProductResponseDto.ProductImageDto(
+                                                img.getId(),
+                                                img.getImageUrl(),
+                                                img.getIsPrimary()
+                                ))
+                                .collect(Collectors.toList());
+
 				List<String> badges = buildBadges(product);
-				java.math.BigDecimal regularPrice = product.getSalePrice()
-								.multiply(java.math.BigDecimal.valueOf(1.20))
-								.setScale(2, java.math.RoundingMode.HALF_UP);
+				java.math.BigDecimal regularPrice = product.getSalePrice();
+				java.math.BigDecimal salePrice = product.getSalePrice();
+				if (product.getDiscountPercent() != null && product.getDiscountPercent() > 0 && product.getDiscountPercent() < 100) {
+					salePrice = product.getSalePrice()
+						.multiply(java.math.BigDecimal.valueOf(100 - product.getDiscountPercent()))
+						.divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+				}
 
                 return new ProductResponseDto(
                                 product.getId(),
@@ -372,7 +431,7 @@ public class ProductService {
                                 product.getDescription(),
                                 product.getSku(),
                                 imageUrl,
-                                product.getSalePrice(),
+                                salePrice,
                                 product.getCostPrice(),
                                 product.getStock(),
                                 product.getMinimumStock(),
@@ -387,7 +446,9 @@ public class ProductService {
                                 product.getUpdatedAt(),
 								badges,
 								regularPrice,
-								20);
+								product.getDiscountPercent() != null ? product.getDiscountPercent() : 0,
+								product.getFreeShipping() != null ? product.getFreeShipping() : false,
+								imageDtos);
         }
 
 		public void publishStock(Product product) {
@@ -399,8 +460,10 @@ public class ProductService {
 
 		private List<String> buildBadges(Product product) {
 			java.util.ArrayList<String> badges = new java.util.ArrayList<>();
-			badges.add("-20%");
-			if (product.getSalePrice().compareTo(java.math.BigDecimal.valueOf(500)) >= 0) {
+			if (product.getDiscountPercent() != null && product.getDiscountPercent() > 0) {
+				badges.add("-" + product.getDiscountPercent() + "%");
+			}
+			if (Boolean.TRUE.equals(product.getFreeShipping())) {
 				badges.add("Envio gratis");
 			}
 			if (product.getStock() <= product.getMinimumStock()) {

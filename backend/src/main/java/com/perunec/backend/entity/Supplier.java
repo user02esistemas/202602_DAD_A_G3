@@ -65,6 +65,14 @@ public class Supplier {
     )
     private LocalDateTime updatedAt;
 
+    @ManyToMany
+    @JoinTable(
+        name = "supplier_categories",
+        joinColumns = @JoinColumn(name = "supplier_id"),
+        inverseJoinColumns = @JoinColumn(name = "category_id")
+    )
+    private java.util.Set<Category> categories = new java.util.HashSet<>();
+
     public Supplier() {
     }
 
@@ -163,5 +171,13 @@ public class Supplier {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public java.util.Set<Category> getCategories() {
+        return categories;
+    }
+
+    public void setCategories(java.util.Set<Category> categories) {
+        this.categories = categories;
     }
 }

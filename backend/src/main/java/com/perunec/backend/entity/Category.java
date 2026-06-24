@@ -38,6 +38,14 @@ public class Category {
     )
     private LocalDateTime updatedAt;
 
+    @ManyToMany
+    @JoinTable(
+        name = "category_brands",
+        joinColumns = @JoinColumn(name = "category_id"),
+        inverseJoinColumns = @JoinColumn(name = "brand_id")
+    )
+    private java.util.Set<Brand> brands = new java.util.HashSet<>();
+
     public Category() {
     }
 
@@ -86,5 +94,13 @@ public class Category {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public java.util.Set<Brand> getBrands() {
+        return brands;
+    }
+
+    public void setBrands(java.util.Set<Brand> brands) {
+        this.brands = brands;
     }
 }
