@@ -20,6 +20,11 @@ export function CheckoutPage() {
   const [shippingAddress, setShippingAddress] = useState("");
   const [order, setOrder] = useState(null);
 
+  // States for Credit Card
+  const [cardDetails, setCardDetails] = useState({ cardNumber: "", expiry: "", cvv: "", cardholder: "" });
+  const [saveCard, setSaveCard] = useState(true);
+  const [useSavedCard, setUseSavedCard] = useState(true);
+
   const delivery = sessionStorage.getItem(LOCATION_KEY) || "Chiclayo";
   let shipping = 0;
   if (delivery === "Chiclayo") shipping = 10;
@@ -30,6 +35,35 @@ export function CheckoutPage() {
 
   if (!user) return <Navigate to="/login?next=/checkout&alert=checkout" />;
 
+  const handlePaymentSubmit = () => {
+    if (payment === "tarjeta") {
+      const saved = localStorage.getItem(`perunec_user_card_${user.id}`);
+      if (useSavedCard && saved) {
+        setStep(3);
+      } else {
+        if (!cardDetails.cardNumber.trim() || !cardDetails.expiry.trim() || !cardDetails.cvv.trim() || !cardDetails.cardholder.trim()) {
+          alert("Por favor, completa todos los datos de tu tarjeta de crédito.");
+          return;
+        }
+        if (cardDetails.cardNumber.replace(/\s/g, "").length < 16) {
+          alert("El número de tarjeta debe tener 16 dígitos.");
+          return;
+        }
+        if (cardDetails.expiry.length < 5) {
+          alert("La fecha de vencimiento debe estar en formato MM/AA.");
+          return;
+        }
+        if (cardDetails.cvv.length < 3) {
+          alert("El CVV debe tener al menos 3 dígitos.");
+          return;
+        }
+        setStep(3);
+      }
+    } else {
+      setStep(3);
+    }
+  };
+
   const submitOrder = async () => {
     try {
       const { data } = await api.post("/pedidos/checkout", {
@@ -38,6 +72,12 @@ export function CheckoutPage() {
         shippingCity: delivery,
         shippingAddress,
       });
+
+      // Save card details to profile automatically if a new card was filled in
+      if (payment === "tarjeta" && (!useSavedCard || !localStorage.getItem(`perunec_user_card_${user.id}`))) {
+        localStorage.setItem(`perunec_user_card_${user.id}`, JSON.stringify(cardDetails));
+      }
+
       setOrder(data);
       await clear();
       setStep(4);
@@ -55,8 +95,17 @@ export function CheckoutPage() {
         {step === 2 && (
           <CheckoutShell subtotal={subtotal} shipping={shipping}>
             <h1>Método de Pago</h1>
-            <PaymentOptions payment={payment} setPayment={setPayment} />
-            <button className="primary wide" style={{ marginTop: "20px" }} onClick={() => setStep(3)}>Finalizar compra</button>
+            <PaymentOptions 
+              payment={payment} 
+              setPayment={setPayment} 
+              cardDetails={cardDetails}
+              setCardDetails={setCardDetails}
+              saveCard={saveCard}
+              setSaveCard={setSaveCard}
+              useSavedCard={useSavedCard}
+              setUseSavedCard={setUseSavedCard}
+            />
+            <button className="primary wide" style={{ marginTop: "20px" }} onClick={handlePaymentSubmit}>Finalizar compra</button>
           </CheckoutShell>
         )}
         {step === 3 && (
@@ -65,6 +114,11 @@ export function CheckoutPage() {
             <input placeholder="Calle y número de casa" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} required />
             <input value={delivery} disabled style={{ background: "#f1f3f7", fontWeight: "bold" }} />
             <p style={{ margin: "14px 0" }}>Pago seleccionado: <strong style={{ color: "#e31a22" }}>{payment.toUpperCase()}</strong></p>
+            {payment === "tarjeta" && (
+              <div style={{ background: "#f1f5f9", padding: "10px", borderRadius: "8px", marginBottom: "14px", fontSize: "14px" }}>
+                Tarjeta: <strong>•••• •••• •••• {useSavedCard ? JSON.parse(localStorage.getItem(`perunec_user_card_${user.id}`))?.cardNumber?.slice(-4) : cardDetails.cardNumber.slice(-4)}</strong>
+              </div>
+            )}
             <div style={{ borderTop: "1px solid #e1e6ef", padding: "10px 0" }}>
               <strong>Hardware a adquirir:</strong>
               {items.map((item) => <p key={item.productId} style={{ margin: "6px 0", fontSize: "14px" }}>{item.quantity} x {item.product.name}</p>)}

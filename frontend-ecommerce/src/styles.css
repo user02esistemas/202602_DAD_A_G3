@@ -61,10 +61,68 @@ main { min-height: calc(100vh - 76px); }
 .slider-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.4); transition: all 0.3s ease; padding: 0; cursor: pointer; border: 0; }
 .slider-dot.active { background: #fff; width: 28px; border-radius: 999px; }
 
-.quick-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 24px clamp(22px, 6vw, 86px); background: transparent; }
-.quick-cats a { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 18px; border: 1px solid #e2e8f0; border-radius: 16px; font-weight: 850; background: #fff; transition: all 0.25s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
-.quick-cats a:hover { transform: translateY(-3px); border-color: #cbd5e1; box-shadow: 0 12px 24px rgba(0,0,0,0.06); }
-.quick-cats span { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: #e31a22; color: #fff; font-size: 18px; }
+.quick-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  justify-content: flex-start;
+  padding: 24px clamp(22px, 6vw, 86px);
+  background: transparent;
+}
+.quick-cat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  width: 110px;
+  transition: all 0.25s ease;
+}
+.quick-cat-item:hover {
+  transform: translateY(-4px);
+}
+.quick-cat-img-wrapper {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+  transition: all 0.25s ease;
+}
+.quick-cat-item:hover .quick-cat-img-wrapper {
+  border-color: #e31a22;
+  box-shadow: 0 8px 20px rgba(227,26,34,0.15);
+}
+.quick-cat-img-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.quick-cat-img-wrapper span {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e31a22;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 800;
+}
+.quick-cat-text {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1f2937;
+  text-align: center;
+  word-break: break-word;
+  max-width: 100%;
+}
 .section { padding: 32px clamp(22px, 6vw, 86px); }
 .section h2 { margin: 0 0 24px; font-size: 26px; font-weight: 900; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
@@ -191,7 +249,7 @@ main { min-height: calc(100vh - 76px); }
   .brand { font-size: 22px; }
   .search-box { grid-column: 1 / -1; order: 2; }
   .account { display: none; }
-  .quick-cats, .grid, .catalog-layout, .detail, .account-page { grid-template-columns: 1fr; }
+  .grid, .catalog-layout, .detail, .account-page { grid-template-columns: 1fr; }
   .hero-slider { min-height: 320px; }
   .hero-slider h1 { font-size: 36px; }
   .filters { position: static; }
@@ -225,4 +283,80 @@ main { min-height: calc(100vh - 76px); }
   .grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+@keyframes scan {
+  0% { top: 0%; }
+  50% { top: 100%; }
+  100% { top: 0%; }
+}
+
+.payment-card-visual {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  height: 180px;
+  border-radius: 16px;
+  padding: 20px;
+  color: #fff;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  box-shadow: 0 8px 24px rgba(15,23,42,0.15);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.payment-card-visual::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 80%);
+  pointer-events: none;
+}
+
+.payment-card-brand {
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1px;
+}
+
+.payment-card-chip {
+  width: 40px;
+  height: 30px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-radius: 6px;
+  margin-top: 10px;
+}
+
+.payment-card-number {
+  font-size: 18px;
+  font-family: monospace;
+  letter-spacing: 2px;
+  margin: 15px 0 10px;
+}
+
+.payment-card-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.payment-card-holder {
+  font-weight: 700;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payment-card-expiry {
+  text-align: right;
 }

@@ -149,25 +149,28 @@ export function HomePage() {
       </section>
       <section className="quick-cats">
         {dbCategories.length > 0 ? (
-          dbCategories.slice(0, 4).map((category) => (
-            <Link key={category.id || category.name} to={`/productos?categoria=${category.name}`}>
-              {category.imageUrl ? (
-                <img
-                  src={imageUrl(category.imageUrl)}
-                  alt={category.name}
-                  style={{ width: "48px", height: "48px", borderRadius: "50%", objectFit: "cover" }}
-                />
-              ) : (
-                <span>{category.name[0]}</span>
-              )}
-              {category.name}
+          dbCategories.map((category) => (
+            <Link key={category.id || category.name} to={`/productos?categoria=${category.name}`} className="quick-cat-item">
+              <div className="quick-cat-img-wrapper">
+                {category.imageUrl ? (
+                  <img
+                    src={imageUrl(category.imageUrl)}
+                    alt={category.name}
+                  />
+                ) : (
+                  <span>{category.name[0]}</span>
+                )}
+              </div>
+              <span className="quick-cat-text">{category.name}</span>
             </Link>
           ))
         ) : (
           ["Procesadores", "Laptops", "Monitores", "Tarjetas de Video"].map((category) => (
-            <Link key={category} to={`/productos?categoria=${category}`}>
-              <span>{category[0]}</span>
-              {category}
+            <Link key={category} to={`/productos?categoria=${category}`} className="quick-cat-item">
+              <div className="quick-cat-img-wrapper">
+                <span>{category[0]}</span>
+              </div>
+              <span className="quick-cat-text">{category}</span>
             </Link>
           ))
         )}
