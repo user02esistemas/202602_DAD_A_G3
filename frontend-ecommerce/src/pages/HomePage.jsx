@@ -148,12 +148,29 @@ export function HomePage() {
         )}
       </section>
       <section className="quick-cats">
-        {categoriesList.slice(0, 4).map((category) => (
-          <Link key={category} to={`/productos?categoria=${category}`}>
-            <span>{category[0]}</span>
-            {category}
-          </Link>
-        ))}
+        {dbCategories.length > 0 ? (
+          dbCategories.slice(0, 4).map((category) => (
+            <Link key={category.id || category.name} to={`/productos?categoria=${category.name}`}>
+              {category.imageUrl ? (
+                <img
+                  src={imageUrl(category.imageUrl)}
+                  alt={category.name}
+                  style={{ width: "48px", height: "48px", borderRadius: "50%", objectFit: "cover" }}
+                />
+              ) : (
+                <span>{category.name[0]}</span>
+              )}
+              {category.name}
+            </Link>
+          ))
+        ) : (
+          ["Procesadores", "Laptops", "Monitores", "Tarjetas de Video"].map((category) => (
+            <Link key={category} to={`/productos?categoria=${category}`}>
+              <span>{category[0]}</span>
+              {category}
+            </Link>
+          ))
+        )}
       </section>
       <ProductGrid title="Productos destacados" products={products} loading={loading} />
     </Layout>

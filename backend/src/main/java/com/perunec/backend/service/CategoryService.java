@@ -16,6 +16,7 @@ import com.perunec.backend.entity.Category;
 import com.perunec.backend.entity.Brand;
 import com.perunec.backend.repository.CategoryRepository;
 import com.perunec.backend.repository.BrandRepository;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @Transactional
@@ -25,13 +26,16 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
+    private final FileStorageService fileStorageService;
 
     public CategoryService(
             CategoryRepository categoryRepository,
-            BrandRepository brandRepository
+            BrandRepository brandRepository,
+            FileStorageService fileStorageService
     ) {
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     public List<CategoryResponseDto> findAll() {
@@ -66,7 +70,8 @@ public class CategoryService {
     }
 
     public CategoryResponseDto create(
-            CategoryCreateRequestDto dto
+            CategoryCreateRequestDto dto,
+            MultipartFile image
     ) {
 
         String name = normalizeName(
@@ -86,6 +91,11 @@ public class CategoryService {
         category.setName(name);
         category.setActive(true);
 
+        if (image != null && !image.isEmpty()) {
+            String imageUrl = fileStorageService.saveFile(image);
+            category.setImageUrl(imageUrl);
+        }
+
         if (dto.getBrandIds() != null && !dto.getBrandIds().isEmpty()) {
             java.util.List<Brand> brands = brandRepository.findAllById(dto.getBrandIds());
             category.setBrands(new java.util.HashSet<>(brands));
@@ -99,7 +109,8 @@ public class CategoryService {
 
     public CategoryResponseDto update(
             Long id,
-            CategoryUpdateRequestDto dto
+            CategoryUpdateRequestDto dto,
+            MultipartFile image
     ) {
 
         Category category = findCategoryById(id);
@@ -117,6 +128,11 @@ public class CategoryService {
                 });
 
         category.setName(name);
+
+        if (image != null && !image.isEmpty()) {
+            String imageUrl = fileStorageService.saveFile(image);
+            category.setImageUrl(imageUrl);
+        }
 
         if (dto.getBrandIds() != null) {
             java.util.List<Brand> brands = brandRepository.findAllById(dto.getBrandIds());
@@ -203,7 +219,8 @@ public class CategoryService {
                 category.getActive(),
                 category.getCreatedAt(),
                 category.getUpdatedAt(),
-                brandIds
+                brandIds,
+                category.getImageUrl()
         );
     }
 }

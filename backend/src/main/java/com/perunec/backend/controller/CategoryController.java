@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import com.perunec.backend.dto.CategoryCreateRequestDto;
 import com.perunec.backend.dto.CategoryResponseDto;
 import com.perunec.backend.dto.CategoryUpdateRequestDto;
@@ -44,26 +46,35 @@ public class CategoryController {
         return service.findById(id);
     }
 
-    @PostMapping
+    @PostMapping(
+            consumes = "multipart/form-data"
+    )
     public CategoryResponseDto create(
             @Valid
-            @RequestBody
-            CategoryCreateRequestDto dto
+            @RequestPart("data")
+            CategoryCreateRequestDto dto,
+            @RequestPart(value = "image", required = false)
+            MultipartFile image
     ) {
 
-        return service.create(dto);
+        return service.create(dto, image);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(
+            value = "/{id}",
+            consumes = "multipart/form-data"
+    )
     public CategoryResponseDto update(
             @PathVariable
             Long id,
             @Valid
-            @RequestBody
-            CategoryUpdateRequestDto dto
+            @RequestPart("data")
+            CategoryUpdateRequestDto dto,
+            @RequestPart(value = "image", required = false)
+            MultipartFile image
     ) {
 
-        return service.update(id, dto);
+        return service.update(id, dto, image);
     }
 
     @PatchMapping("/{id}/inactive")

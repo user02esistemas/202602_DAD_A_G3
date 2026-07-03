@@ -6,10 +6,10 @@ export const getCategories = async (page = null) => {
   return response.data;
 };
 
-export const createCategory = async (category) => {
+export const createCategory = async (formData) => {
   const response = await api.post(
     "/categories",
-    category,
+    formData,
   );
 
   return response.data;
@@ -17,11 +17,11 @@ export const createCategory = async (category) => {
 
 export const updateCategory = async (
   id,
-  category,
+  formData,
 ) => {
   const response = await api.put(
     `/categories/${id}`,
-    category,
+    formData,
   );
 
   return response.data;

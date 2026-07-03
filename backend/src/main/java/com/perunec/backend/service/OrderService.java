@@ -133,6 +133,14 @@ public class OrderService {
                 .toList();
     }
 
+    public List<OrderResponseDto> getAllOrders() {
+        return saleRepository.findAll()
+                .stream()
+                .filter(sale -> sale.getShippingAddress() != null)
+                .map(this::toResponse)
+                .toList();
+    }
+
     public OrderResponseDto updateStatus(Long saleId, String status) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));

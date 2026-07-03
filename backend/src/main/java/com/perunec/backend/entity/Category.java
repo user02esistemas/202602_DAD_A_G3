@@ -27,6 +27,12 @@ public class Category {
     private Boolean active;
 
     @Column(
+            name = "image_url",
+            length = 255
+    )
+    private String imageUrl;
+
+    @Column(
             name = "created_at",
             nullable = false
     )
@@ -86,6 +92,14 @@ public class Category {
             Boolean active
     ) {
         this.active = active;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public LocalDateTime getCreatedAt() {

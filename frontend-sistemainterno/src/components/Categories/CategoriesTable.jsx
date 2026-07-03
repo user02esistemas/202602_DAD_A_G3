@@ -1,4 +1,5 @@
 import { CheckCircle2, Edit3, Tag, Trash2 } from "lucide-react";
+import { getImageUrl } from "@/utils/imageUrl";
 
 function CategoriesTable({
   categories,
@@ -12,8 +13,9 @@ function CategoriesTable({
       {/* Header */}
       <div className="hidden grid-cols-12 gap-4 border-b border-slate-200 bg-slate-50 px-6 py-4 text-sm font-semibold text-slate-600 md:grid">
         <span className="col-span-1">ID</span>
-        <span className="col-span-4">Categoría</span>
-        <span className="col-span-3">Estado</span>
+        <span className="col-span-2">Imagen</span>
+        <span className="col-span-3">Categoría</span>
+        <span className="col-span-2">Estado</span>
         <span className="col-span-4 text-right">Acciones</span>
       </div>
 
@@ -59,8 +61,25 @@ function CategoriesTable({
                 </span>
               </div>
 
+              {/* Imagen */}
+              <div className="md:col-span-2">
+                <img
+                  src={getImageUrl(category.imageUrl)}
+                  alt={category.name}
+                  loading="lazy"
+                  className="
+                    h-12
+                    w-12
+                    rounded-xl
+                    border
+                    border-slate-200
+                    object-cover
+                  "
+                />
+              </div>
+
               {/* Categoría */}
-              <div className="flex items-center gap-3 md:col-span-4">
+              <div className="flex items-center gap-3 md:col-span-3">
                 <div>
                   <p className="font-semibold text-slate-900">
                     {category.name}
@@ -69,7 +88,7 @@ function CategoriesTable({
               </div>
 
               {/* Estado */}
-              <div className="md:col-span-3">
+              <div className="md:col-span-2">
                 <span
                   className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
                     category.active

@@ -39,6 +39,11 @@ public class OrderController {
         return service.myOrders(authentication.getName());
     }
 
+    @GetMapping("/todos")
+    public List<OrderResponseDto> getAllOrders() {
+        return service.getAllOrders();
+    }
+
     @PatchMapping("/{id}/estado")
     public OrderResponseDto updateStatus(
             @PathVariable Long id,

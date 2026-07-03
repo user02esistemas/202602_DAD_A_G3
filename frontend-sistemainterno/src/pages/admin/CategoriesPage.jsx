@@ -50,6 +50,7 @@ function CategoriesPage() {
   const [statusMode, setStatusMode] = useState("deactivate");
   const [brands, setBrands] = useState([]);
   const [form, setForm] = useState(initialForm);
+  const [imageFile, setImageFile] = useState(null);
 
   useEffect(() => {
     loadCategories();
@@ -96,6 +97,7 @@ function CategoriesPage() {
   const handleCreate = () => {
     setSelectedCategory(null);
     setForm(initialForm);
+    setImageFile(null);
     setFormError("");
     setShowForm(true);
   };
@@ -108,6 +110,7 @@ function CategoriesPage() {
       brandIds: category.brandIds || [],
     });
 
+    setImageFile(null);
     setFormError("");
     setShowForm(true);
   };
@@ -116,7 +119,15 @@ function CategoriesPage() {
     setShowForm(false);
     setSelectedCategory(null);
     setForm(initialForm);
+    setImageFile(null);
     setFormError("");
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setImageFile(file);
+    }
   };
 
   const handleDeactivate = (category) => {
@@ -148,13 +159,25 @@ function CategoriesPage() {
         brandIds: form.brandIds || [],
       };
 
+      const formData = new FormData();
+      formData.append(
+        "data",
+        new Blob([JSON.stringify(payload)], {
+          type: "application/json",
+        }),
+      );
+
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
+
       if (selectedCategory) {
         await updateCategory(
           selectedCategory.id,
-          payload,
+          formData,
         );
       } else {
-        await createCategory(payload);
+        await createCategory(formData);
       }
 
       await loadCategories();
@@ -266,6 +289,8 @@ function CategoriesPage() {
           onBrandToggle={handleBrandToggle}
           error={formError}
           saving={saving}
+          imageFile={imageFile}
+          onImageChange={handleImageChange}
           onChange={handleChange}
           onClose={handleCloseForm}
           onSubmit={handleSubmit}

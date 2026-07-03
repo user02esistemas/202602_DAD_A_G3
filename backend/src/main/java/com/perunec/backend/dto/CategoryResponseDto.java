@@ -14,6 +14,7 @@ public class CategoryResponseDto {
 
     private LocalDateTime updatedAt;
     private java.util.List<Long> brandIds;
+    private String imageUrl;
 
     public CategoryResponseDto(
             Long id,
@@ -21,7 +22,8 @@ public class CategoryResponseDto {
             Boolean active,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
-            java.util.List<Long> brandIds
+            java.util.List<Long> brandIds,
+            String imageUrl
     ) {
         this.id = id;
         this.name = name;
@@ -29,6 +31,7 @@ public class CategoryResponseDto {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.brandIds = brandIds;
+        this.imageUrl = imageUrl;
     }
 
     public Long getId() {
@@ -57,5 +60,13 @@ public class CategoryResponseDto {
 
     public void setBrandIds(java.util.List<Long> brandIds) {
         this.brandIds = brandIds;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 }

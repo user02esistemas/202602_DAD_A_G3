@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useUI } from "@/contexts/UIContext";
 
@@ -21,8 +22,18 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const menu = [
   {
-    name: "Dashboard",
+    name: "Dashboard Admin",
     path: "/admin",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Dashboard Personal",
+    path: "/personal",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Dashboard Repartidor",
+    path: "/repartidor",
     icon: LayoutDashboard,
   },
   {
@@ -68,13 +79,48 @@ function Sidebar() {
     toggleSidebar,
   } = useUI();
 
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const navigate = useNavigate();
+  const [subrole, setSubrole] = useState(() => localStorage.getItem("personal_subrole") || "cajero");
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      setSubrole(localStorage.getItem("personal_subrole") || "cajero");
+    };
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener("subroleChange", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("subroleChange", handleStorageChange);
+    };
+  }, []);
 
   const handleLogout = () => {
     logout();
+    localStorage.removeItem("personal_subrole");
     navigate("/login");
   };
+
+  const role = user?.role?.toUpperCase();
+
+  const filteredMenu = menu.filter((item) => {
+    if (role === "ADMINISTRADOR") {
+      if (item.path === "/shop") return false;
+      if (item.path === "/personal") return false;
+      if (item.path === "/repartidor") return false;
+      return true;
+    }
+    if (role === "PERSONAL") {
+      if (subrole === "almacenero") {
+        return item.path === "/personal";
+      }
+      return item.path === "/personal" || item.path === "/shop";
+    }
+    if (role === "REPARTIDOR") {
+      return item.path === "/repartidor";
+    }
+    return true;
+  });
 
   return (
 <aside
@@ -179,7 +225,7 @@ function Sidebar() {
 
       {/* Menú */}
       <nav className="flex-1 px-2 py-4">
-        {menu.map((item) => {
+        {filteredMenu.map((item) => {
           const Icon = item.icon;
 
           return (

@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { Save, Tag, X } from "lucide-react";
+import { Save, Tag, X, Image } from "lucide-react";
 import { MultiSelectPickerButton } from "@/components/common/MultiSelectPickerModal";
+import { getImageUrl } from "../../utils/imageUrl";
 
 function CategoryFormModal({
   selectedCategory,
@@ -9,6 +10,8 @@ function CategoryFormModal({
   onBrandToggle,
   error,
   saving,
+  imageFile,
+  onImageChange,
   onChange,
   onClose,
   onSubmit,
@@ -65,6 +68,44 @@ function CategoryFormModal({
                 placeholder="Ej. Componentes, Perifericos, Laptops"
                 className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
               />
+            </div>
+
+            {/* Imagen de la Categoría */}
+            <div className="space-y-3 rounded-3xl border border-slate-100 bg-slate-50/50 p-4">
+              <label className="text-sm font-semibold text-slate-800">
+                Imagen de la Categoría
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={onImageChange}
+                className="w-full text-xs text-slate-500 file:mr-3 file:rounded-2xl file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800"
+              />
+
+              {imageFile ? (
+                <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <img
+                    src={URL.createObjectURL(imageFile)}
+                    alt="Nueva imagen de categoría"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-slate-950/20 flex items-center justify-center">
+                    <span className="text-[10px] font-bold text-white uppercase tracking-wider bg-violet-600/90 px-2 py-0.5 rounded-full">Nueva</span>
+                  </div>
+                </div>
+              ) : selectedCategory?.imageUrl ? (
+                <div className="relative h-28 w-28 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <img
+                    src={getImageUrl(selectedCategory.imageUrl)}
+                    alt="Imagen actual"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-slate-950/20 flex items-center justify-center">
+                    <span className="text-[10px] font-bold text-white uppercase tracking-wider bg-slate-900/80 px-2 py-0.5 rounded-full">Actual</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             <MultiSelectPickerButton
