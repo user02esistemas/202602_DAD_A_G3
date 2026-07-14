@@ -204,7 +204,7 @@ function CategoriesPage() {
 
     const data = new FormData();
     data.append(
-      "category",
+      "data",
       new Blob([JSON.stringify(form)], { type: "application/json" }),
     );
     if (imageFile) {

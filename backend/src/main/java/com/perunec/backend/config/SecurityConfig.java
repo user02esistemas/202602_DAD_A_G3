@@ -50,7 +50,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/**",
                                 "/ws/**",
-                                "/uploads/**"
+                                "/uploads/**",
+                                "/error"
                         )
                         .permitAll()
 
