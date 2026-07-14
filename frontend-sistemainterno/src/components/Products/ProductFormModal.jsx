@@ -126,6 +126,31 @@ function ProductFormModal({
               {form.sku && <BarcodeSVG value={form.sku} />}
             </div>
 
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-slate-700">
+                  Código de Fabricante (MPN)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = generateFactoryCode();
+                    onChange({ target: { name: "factoryCode", value: code } });
+                  }}
+                  className="text-xs font-semibold text-violet-600 hover:text-violet-500 transition"
+                >
+                  Generar Alfanumérico
+                </button>
+              </div>
+              <input
+                name="factoryCode"
+                value={form.factoryCode || ""}
+                onChange={onChange}
+                placeholder="Código original del fabricante (opcional)"
+                className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+              />
+            </div>
+
             {/* Imagen Principal */}
             <div className="space-y-3 rounded-3xl border border-slate-100 bg-slate-50/50 p-4">
               <label className="text-sm font-semibold text-slate-800">
@@ -290,18 +315,49 @@ function ProductFormModal({
               />
             </div>
 
-            <div className="flex items-center gap-3 space-y-2 pt-6">
-              <input
-                name="freeShipping"
-                id="freeShipping"
-                type="checkbox"
-                checked={form.freeShipping === true || form.freeShipping === "true"}
-                onChange={(e) => onChange({ target: { name: "freeShipping", value: e.target.checked } })}
-                className="h-5 w-5 rounded border-slate-200 text-slate-900 focus:ring-slate-100"
-              />
-              <label htmlFor="freeShipping" className="text-sm font-semibold text-slate-700 cursor-pointer select-none">
-                ¿Ofrece Envío Gratis?
-              </label>
+            <div className="space-y-3 lg:col-span-2">
+              <div className="flex items-center gap-3">
+                <input
+                  name="freeShipping"
+                  id="freeShipping"
+                  type="checkbox"
+                  checked={form.freeShipping === true || form.freeShipping === "true"}
+                  onChange={(e) => {
+                    onChange({ target: { name: "freeShipping", value: e.target.checked } });
+                    if (e.target.checked) {
+                      onChange({ target: { name: "shippingCost", value: 0 } });
+                    }
+                  }}
+                  className="h-5 w-5 rounded border-slate-200 text-slate-900 focus:ring-slate-100"
+                />
+                <label htmlFor="freeShipping" className="text-sm font-semibold text-slate-700 cursor-pointer select-none">
+                  ¿Ofrece Envío Gratis?
+                </label>
+              </div>
+
+              {!(form.freeShipping === true || form.freeShipping === "true") && (
+                <div className="space-y-1">
+                  <label className="text-sm font-semibold text-slate-700">
+                    Costo de Envío (S/)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">S/</span>
+                    <input
+                      name="shippingCost"
+                      value={form.shippingCost ?? ""}
+                      onChange={onChange}
+                      placeholder="0.00"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="w-full rounded-3xl border border-amber-300 bg-amber-50 pl-10 pr-4 py-3 text-slate-900 outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-100"
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Este costo se sumará al total del pedido en el e-commerce cuando el cliente compre este producto.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -391,6 +447,15 @@ function ProductFormModal({
       </motion.div>
     </div>
   );
+}
+
+function generateFactoryCode() {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let code = "FAB-";
+  for (let i = 0; i < 8; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
 }
 
 function generateEAN13() {

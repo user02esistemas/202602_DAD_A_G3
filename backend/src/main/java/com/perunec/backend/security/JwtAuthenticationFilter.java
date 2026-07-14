@@ -59,30 +59,24 @@ public class JwtAuthenticationFilter
             return;
         }
 
-        String token =
-                authHeader.substring(7);
+        try {
+            String token = authHeader.substring(7);
+            String email = jwtService.extractEmail(token);
 
-        String email =
-                jwtService.extractEmail(
-                        token
-                );
-
-        UserDetails userDetails =
-                userDetailsService
-                        .loadUserByUsername(
-                                email
-                        );
-
-        UsernamePasswordAuthenticationToken auth =
-                new UsernamePasswordAuthenticationToken(
+            if (email != null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                         userDetails,
                         null,
                         userDetails.getAuthorities()
                 );
-
-        SecurityContextHolder
-                .getContext()
-                .setAuthentication(auth);
+                SecurityContextHolder.getContext().setAuthentication(auth);
+            }
+        } catch (Exception e) {
+            // Si el token es inválido o expiró, no autenticamos la petición.
+            // Los endpoints protegidos fallarán después en la etapa de autorización,
+            // pero los públicos (como /login) funcionarán.
+        }
 
         filterChain.doFilter(
                 request,

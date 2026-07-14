@@ -5,7 +5,8 @@ import { X, Search, ChevronLeft, ChevronRight, Check } from "lucide-react";
 const ITEMS_PER_PAGE = 10;
 
 /* ── Modal de selección única (ventana extra) ──────────────────────── */
-function SelectPickerModal({ label, items, value, getItemId, getItemLabel, onSelect, onClose }) {
+/* ── Modal de selección única (ventana extra) ──────────────────────── */
+function SelectPickerModal({ label, items, value, getItemId, getItemLabel, getItemDisabled, onSelect, onClose }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -82,14 +83,18 @@ function SelectPickerModal({ label, items, value, getItemId, getItemLabel, onSel
           {paged.length > 0 ? paged.map((item) => {
             const id = getItemId(item);
             const isSelected = String(value) === String(id);
+            const isDisabled = getItemDisabled ? getItemDisabled(item) : false;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => { onSelect(String(id)); onClose(); }}
+                disabled={isDisabled}
+                onClick={() => { if (!isDisabled) { onSelect(String(id)); onClose(); } }}
                 className={`w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-sm transition text-left ${
                   isSelected
                     ? "bg-slate-900 text-white font-medium"
+                    : isDisabled
+                    ? "bg-slate-50 border border-slate-100/50 text-slate-450 opacity-40 cursor-not-allowed"
                     : "border border-slate-100 hover:bg-slate-50 text-slate-700"
                 }`}
               >
@@ -132,31 +137,31 @@ function SelectPickerModal({ label, items, value, getItemId, getItemLabel, onSel
 }
 
 /* ── Botón compacto que dispara el modal ───────────────────────────── */
-export function SelectPickerButton({ label, items, value, getItemId, getItemLabel, placeholder, onChange }) {
+export function SelectPickerButton({ label, items, value, getItemId, getItemLabel, getItemDisabled, placeholder, onChange, noLabel }) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const selectedItem = value ? items?.find((item) => String(getItemId(item)) === String(value)) : null;
   const selectedLabel = selectedItem ? getItemLabel(selectedItem) : null;
 
   return (
-    <div className="space-y-1.5">
-      <label className="text-sm font-semibold text-slate-700 block">{label}</label>
+    <div className={noLabel ? "w-full" : "space-y-1.5"}>
+      {!noLabel && <label className="text-sm font-semibold text-slate-700 block">{label}</label>}
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 w-full">
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
-          className={`flex-1 flex items-center justify-between gap-2 rounded-3xl border px-4 py-3 text-sm transition ${
+          className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-xs transition ${
             selectedLabel
-              ? "border-slate-900 bg-slate-900 text-white"
+              ? "border-slate-900 bg-slate-900 text-white font-semibold"
               : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-400"
           }`}
         >
           <span className="truncate">{selectedLabel || placeholder}</span>
-          <Search size={14} className="shrink-0 opacity-60" />
+          <Search size={13} className="shrink-0 opacity-60" />
         </button>
 
-        {selectedLabel && (
+        {selectedLabel && !noLabel && (
           <button
             type="button"
             onClick={() => onChange("")}
@@ -176,6 +181,7 @@ export function SelectPickerButton({ label, items, value, getItemId, getItemLabe
             value={value}
             getItemId={getItemId}
             getItemLabel={getItemLabel}
+            getItemDisabled={getItemDisabled}
             onSelect={onChange}
             onClose={() => setPickerOpen(false)}
           />

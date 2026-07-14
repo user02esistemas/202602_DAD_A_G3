@@ -1,0 +1,2 @@
+ALTER TABLE envios ADD COLUMN received_by VARCHAR(150);
+ALTER TABLE envios ADD COLUMN evidence_photo VARCHAR(255);

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Edit3, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit3, Trash2, Truck } from "lucide-react";
 import { getImageUrl } from "@/utils/imageUrl";
 
 function ProductDetail({
@@ -96,12 +96,20 @@ function ProductDetail({
               </h2>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-sm text-slate-500">SKU</p>
+                <p className="text-sm text-slate-500">SKU (Interno)</p>
 
-                <p className="mt-2 text-lg font-semibold text-slate-900">
+                <p className="mt-2 text-lg font-semibold text-slate-900 font-mono">
                   {product.sku}
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-sm text-slate-500">Código Fabricante</p>
+
+                <p className="mt-2 text-lg font-semibold text-slate-900 font-mono">
+                  {product.factoryCode || "—"}
                 </p>
               </div>
 
@@ -213,6 +221,27 @@ function ProductDetail({
                 {product.supplierName ||
                   "Sin proveedor"}
               </p>
+            </div>
+
+            {/* Shipping info */}
+            <div className={`flex items-center gap-3 rounded-3xl border p-4 ${
+              product.freeShipping
+                ? "border-emerald-200 bg-emerald-50"
+                : Number(product.shippingCost) > 0
+                  ? "border-amber-200 bg-amber-50"
+                  : "border-slate-200 bg-slate-50"
+            }`}>
+              <Truck size={20} className={product.freeShipping ? "text-emerald-600" : Number(product.shippingCost) > 0 ? "text-amber-600" : "text-slate-400"} />
+              <div>
+                <p className="text-slate-500 text-xs">Costo de Envío</p>
+                {product.freeShipping ? (
+                  <p className="mt-0.5 font-semibold text-emerald-700">Envío Gratis</p>
+                ) : Number(product.shippingCost) > 0 ? (
+                  <p className="mt-0.5 font-semibold text-amber-700">S/ {Number(product.shippingCost).toFixed(2)}</p>
+                ) : (
+                  <p className="mt-0.5 font-semibold text-slate-500">No configurado</p>
+                )}
+              </div>
             </div>
           </div>
         </div>

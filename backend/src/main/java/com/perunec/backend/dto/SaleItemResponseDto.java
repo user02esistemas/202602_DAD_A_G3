@@ -9,7 +9,35 @@ public class SaleItemResponseDto {
     private Integer quantity;
     private BigDecimal unitPrice;
     private BigDecimal amount;
+    private String sku;
+    private String brandName;
+    private String imageUrl;
+    private String description;
 
+    // Constructor completo
+    public SaleItemResponseDto(
+            Long productId,
+            String productName,
+            Integer quantity,
+            BigDecimal unitPrice,
+            BigDecimal amount,
+            String sku,
+            String brandName,
+            String imageUrl,
+            String description
+    ) {
+        this.productId = productId;
+        this.productName = productName;
+        this.quantity = quantity;
+        this.unitPrice = unitPrice;
+        this.amount = amount;
+        this.sku = sku;
+        this.brandName = brandName;
+        this.imageUrl = imageUrl;
+        this.description = description;
+    }
+
+    // Sobrecarga de constructor original para retrocompatibilidad
     public SaleItemResponseDto(
             Long productId,
             String productName,
@@ -17,11 +45,7 @@ public class SaleItemResponseDto {
             BigDecimal unitPrice,
             BigDecimal amount
     ) {
-        this.productId = productId;
-        this.productName = productName;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
-        this.amount = amount;
+        this(productId, productName, quantity, unitPrice, amount, null, null, null, null);
     }
 
     public Long getProductId() {
@@ -42,5 +66,21 @@ public class SaleItemResponseDto {
 
     public BigDecimal getAmount() {
         return amount;
+    }
+
+    public String getSku() {
+        return sku;
+    }
+
+    public String getBrandName() {
+        return brandName;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public String getDescription() {
+        return description;
     }
 }

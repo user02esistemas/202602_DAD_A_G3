@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus, Search, ArrowUpDown } from "lucide-react";
 
 import PageHeader from "@/components/common/PageHeader";
 import Pagination from "@/components/common/Pagination";
@@ -36,9 +36,6 @@ const getErrorMessage = (error, fallback) => {
 
 function CategoriesPage() {
   const [categories, setCategories] = useState([]);
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -52,10 +49,29 @@ function CategoriesPage() {
   const [form, setForm] = useState(initialForm);
   const [imageFile, setImageFile] = useState(null);
 
+  // Search and client pagination states
+  const [searchQuery, setSearchQuery] = useState(
+    () => sessionStorage.getItem("categories_searchQuery") || ""
+  );
+  const [sortOrder, setSortOrder] = useState(
+    () => sessionStorage.getItem("categories_sortOrder") || "DEFAULT"
+  );
+  const [currentPage, setCurrentPage] = useState(
+    () => Number(sessionStorage.getItem("categories_currentPage")) || 0
+  );
+  const itemsPerPage = 8;
+
+  // Persist filter states in sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem("categories_searchQuery", searchQuery);
+    sessionStorage.setItem("categories_sortOrder", sortOrder);
+    sessionStorage.setItem("categories_currentPage", currentPage.toString());
+  }, [searchQuery, sortOrder, currentPage]);
+
   useEffect(() => {
     loadCategories();
     loadBrands();
-  }, [page]);
+  }, []);
 
   const loadBrands = async () => {
     try {
@@ -71,10 +87,9 @@ function CategoriesPage() {
     setPageError("");
 
     try {
-      const data = await getCategories(page);
-
-      setCategories(data.content);
-      setTotalPages(data.totalPages);
+      // Cargamos todas las categorías
+      const data = await getCategories();
+      setCategories(Array.isArray(data) ? data : data.content || []);
     } catch (error) {
       console.error(error);
       setPageError(
@@ -104,12 +119,10 @@ function CategoriesPage() {
 
   const handleEdit = (category) => {
     setSelectedCategory(category);
-
     setForm({
-      name: category.name || "",
+      name: category.name,
       brandIds: category.brandIds || [],
     });
-
     setImageFile(null);
     setFormError("");
     setShowForm(true);
@@ -121,13 +134,6 @@ function CategoriesPage() {
     setForm(initialForm);
     setImageFile(null);
     setFormError("");
-  };
-
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setImageFile(file);
-    }
   };
 
   const handleDeactivate = (category) => {
@@ -147,65 +153,6 @@ function CategoriesPage() {
     setConfirmError("");
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
-    setSaving(true);
-    setFormError("");
-
-    try {
-      const payload = {
-        name: form.name.trim(),
-        brandIds: form.brandIds || [],
-      };
-
-      const formData = new FormData();
-      formData.append(
-        "data",
-        new Blob([JSON.stringify(payload)], {
-          type: "application/json",
-        }),
-      );
-
-      if (imageFile) {
-        formData.append("image", imageFile);
-      }
-
-      if (selectedCategory) {
-        await updateCategory(
-          selectedCategory.id,
-          formData,
-        );
-      } else {
-        await createCategory(formData);
-      }
-
-      await loadCategories();
-      handleCloseForm();
-    } catch (error) {
-      console.error(error);
-
-      setFormError(
-        getErrorMessage(
-          error,
-          "Error al guardar la categoria",
-        ),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleBrandToggle = (brandId, checked) => {
-    setForm((prev) => {
-      const brandIds = prev.brandIds || [];
-      const updated = checked
-        ? [...brandIds, brandId]
-        : brandIds.filter((id) => id !== brandId);
-      return { ...prev, brandIds: updated };
-    });
-  };
-
   const confirmStatusChange = async () => {
     if (!categoryToChange) return;
 
@@ -223,7 +170,6 @@ function CategoriesPage() {
       setCategoryToChange(null);
     } catch (error) {
       console.error(error);
-
       setConfirmError(
         getErrorMessage(
           error,
@@ -235,6 +181,96 @@ function CategoriesPage() {
     }
   };
 
+  const handleBrandToggle = (brandId) => {
+    setForm((prev) => {
+      const isSelected = prev.brandIds.includes(brandId);
+      const newBrandIds = isSelected
+        ? prev.brandIds.filter((id) => id !== brandId)
+        : [...prev.brandIds, brandId];
+      return { ...prev, brandIds: newBrandIds };
+    });
+  };
+
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+    setImageFile(file || null);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setSaving(true);
+    setFormError("");
+
+    const data = new FormData();
+    data.append(
+      "category",
+      new Blob([JSON.stringify(form)], { type: "application/json" }),
+    );
+    if (imageFile) {
+      data.append("image", imageFile);
+    }
+
+    try {
+      if (selectedCategory) {
+        await updateCategory(selectedCategory.id, data);
+      } else {
+        await createCategory(data);
+      }
+
+      await loadCategories();
+      setShowForm(false);
+      setSelectedCategory(null);
+      setForm(initialForm);
+      setImageFile(null);
+    } catch (error) {
+      console.error(error);
+      setFormError(
+        getErrorMessage(
+          error,
+          "Error al guardar la informacion de la categoria",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Filtrado de categorías
+  const filteredCategories = useMemo(() => {
+    let result = [...categories];
+
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(c =>
+        c.name?.toLowerCase().includes(query) ||
+        c.id.toString().includes(query)
+      );
+    }
+
+    // Ordenamiento alfabético o ID
+    if (sortOrder === "A-Z") {
+      result.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    } else if (sortOrder === "Z-A") {
+      result.sort((a, b) => (b.name || "").localeCompare(a.name || ""));
+    }
+
+    return result;
+  }, [categories, searchQuery, sortOrder]);
+
+  // Paginación
+  const totalPages = Math.ceil(filteredCategories.length / itemsPerPage) || 1;
+
+  const paginatedCategories = useMemo(() => {
+    const start = currentPage * itemsPerPage;
+    return filteredCategories.slice(start, start + itemsPerPage);
+  }, [filteredCategories, currentPage]);
+
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+    setCurrentPage(0);
+  };
+
   return (
     <div className="space-y-8">
       <motion.div
@@ -243,20 +279,52 @@ function CategoriesPage() {
         transition={{ duration: 0.35 }}
       >
         <PageHeader
-          title="Categorias"
-          description="Gestiona las categorias para organizar los productos"
+          title="Categorías"
+          description="Gestiona las categorías de los productos tecnológicos y sus marcas asociadas."
         />
       </motion.div>
 
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        {/* Barra de búsqueda y botón */}
+        <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 flex-1">
+            <div className="relative min-w-[280px] flex-1">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Search size={16} />
+              </span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Buscar categoría por nombre o ID..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+              />
+            </div>
+
+            {/* Ordenamiento alfabético */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">
+                <ArrowUpDown size={15} />
+              </span>
+              <select
+                value={sortOrder}
+                onChange={(e) => { setSortOrder(e.target.value); setCurrentPage(0); }}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+              >
+                <option value="DEFAULT">Sin ordenar (Por defecto)</option>
+                <option value="A-Z">Nombre (A - Z)</option>
+                <option value="Z-A">Nombre (Z - A)</option>
+              </select>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={handleCreate}
-            className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 font-semibold text-white shadow-lg transition hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-slate-800 transition cursor-pointer"
           >
             <Plus size={18} />
-            Nueva categoria
+            Nueva categoría
           </button>
         </div>
 
@@ -267,18 +335,20 @@ function CategoriesPage() {
         )}
 
         <CategoriesTable
-          categories={categories}
+          categories={paginatedCategories}
           loading={loading}
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
         />
-
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-        />
+        
+        {totalPages > 1 && (
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        )}
       </div>
 
       {showForm && (
@@ -286,12 +356,12 @@ function CategoriesPage() {
           selectedCategory={selectedCategory}
           form={form}
           brands={brands}
-          onBrandToggle={handleBrandToggle}
           error={formError}
           saving={saving}
-          imageFile={imageFile}
-          onImageChange={handleImageChange}
           onChange={handleChange}
+          onBrandToggle={handleBrandToggle}
+          onImageChange={handleImageChange}
+          imageFile={imageFile}
           onClose={handleCloseForm}
           onSubmit={handleSubmit}
         />

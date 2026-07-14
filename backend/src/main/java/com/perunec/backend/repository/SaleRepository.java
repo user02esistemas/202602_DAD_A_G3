@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
 import com.perunec.backend.entity.Sale;
 
 public interface SaleRepository
@@ -12,4 +13,8 @@ public interface SaleRepository
     List<Sale> findBySaleDateAfter(LocalDateTime date);
 
     List<Sale> findByUserEmailOrderBySaleDateDesc(String email);
+
+    Optional<Sale> findByReceiptCode(String receiptCode);
+
+    List<Sale> findAllByOrderBySaleDateDesc();
 }

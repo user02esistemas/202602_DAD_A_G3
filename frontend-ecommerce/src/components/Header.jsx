@@ -105,9 +105,12 @@ export function Header({ checkout = false }) {
       </div>
       <Link to="/carrito" className="cart-link"><ShoppingCart /><span>{totalItems}</span></Link>
       {drawer && <Drawer onClose={() => setDrawer(false)} />}
-      {locationModal && <LocationModal current={delivery} onClose={() => setLocationModal(false)} onSelect={(value) => {
-        sessionStorage.setItem(LOCATION_KEY, value);
-        setDelivery(value);
+      {locationModal && <LocationModal current={delivery} onClose={() => setLocationModal(false)} onSelect={(city, exactAddress) => {
+        sessionStorage.setItem(LOCATION_KEY, city);
+        if (exactAddress) {
+          sessionStorage.setItem("perunec_exact_address", exactAddress);
+        }
+        setDelivery(city);
         setLocationModal(false);
       }} />}
     </header>

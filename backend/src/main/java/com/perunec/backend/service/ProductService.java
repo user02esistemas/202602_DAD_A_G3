@@ -130,6 +130,9 @@ public class ProductService {
                 product.setSku(
                                 dto.getSku());
 
+                product.setFactoryCode(
+                                dto.getFactoryCode());
+
                 product.setSalePrice(
                                 dto.getSalePrice());
 
@@ -159,6 +162,8 @@ public class ProductService {
                 product.setActive(true);
                 product.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0);
                 product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
+                java.math.BigDecimal sc = dto.getShippingCost() != null ? dto.getShippingCost() : java.math.BigDecimal.ZERO;
+                product.setShippingCost(Boolean.TRUE.equals(dto.getFreeShipping()) ? java.math.BigDecimal.ZERO : sc);
 
                 Product savedProduct = productRepository.save(product);
 
@@ -224,6 +229,9 @@ public class ProductService {
                 product.setSku(
                                 dto.getSku());
 
+                product.setFactoryCode(
+                                dto.getFactoryCode());
+
                 product.setSalePrice(
                                 dto.getSalePrice());
 
@@ -254,6 +262,8 @@ public class ProductService {
 
                 product.setDiscountPercent(dto.getDiscountPercent() != null ? dto.getDiscountPercent() : 0);
                 product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
+                java.math.BigDecimal sc2 = dto.getShippingCost() != null ? dto.getShippingCost() : java.math.BigDecimal.ZERO;
+                product.setShippingCost(Boolean.TRUE.equals(dto.getFreeShipping()) ? java.math.BigDecimal.ZERO : sc2);
 
                 Product savedProduct = productRepository.save(product);
 
@@ -430,6 +440,7 @@ public class ProductService {
                                 product.getName(),
                                 product.getDescription(),
                                 product.getSku(),
+                                product.getFactoryCode(),
                                 imageUrl,
                                 salePrice,
                                 product.getCostPrice(),
@@ -448,6 +459,7 @@ public class ProductService {
 								regularPrice,
 								product.getDiscountPercent() != null ? product.getDiscountPercent() : 0,
 								product.getFreeShipping() != null ? product.getFreeShipping() : false,
+								product.getShippingCost() != null ? product.getShippingCost() : java.math.BigDecimal.ZERO,
 								imageDtos);
         }
 

@@ -32,10 +32,14 @@ public class FileStorageService {
 
             }
 
-            String fileName =
-                    UUID.randomUUID()
-                            + "_"
-                            + file.getOriginalFilename();
+            String originalName = file.getOriginalFilename();
+            if (originalName != null) {
+                // Replace spaces, parentheses, brackets, commas, etc., with underscores
+                originalName = originalName.replaceAll("[\\s()()\\[\\]ñÑáéíóúÁÉÍÓÚ,;]+", "_");
+            } else {
+                originalName = "file";
+            }
+            String fileName = UUID.randomUUID() + "_" + originalName;
 
             Path filePath =
                     uploadPath.resolve(

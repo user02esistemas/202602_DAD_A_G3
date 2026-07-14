@@ -33,6 +33,12 @@ public class Product {
     )
     private String sku;
 
+    @Column(
+            name = "factory_code",
+            length = 100
+    )
+    private String factoryCode;
+
     @ManyToOne(
             optional = true,
             fetch = FetchType.LAZY
@@ -107,6 +113,14 @@ public class Product {
     private Boolean freeShipping = false;
 
     @Column(
+            name = "shipping_cost",
+            nullable = false,
+            precision = 10,
+            scale = 2
+    )
+    private java.math.BigDecimal shippingCost = java.math.BigDecimal.ZERO;
+
+    @Column(
             name = "created_at",
             nullable = false
     )
@@ -168,6 +182,16 @@ public class Product {
             String sku
     ) {
         this.sku = sku;
+    }
+
+    public String getFactoryCode() {
+        return factoryCode;
+    }
+
+    public void setFactoryCode(
+            String factoryCode
+    ) {
+        this.factoryCode = factoryCode;
     }
 
     public Supplier getSupplier() {
@@ -272,5 +296,13 @@ public class Product {
 
     public void setFreeShipping(Boolean freeShipping) {
         this.freeShipping = freeShipping;
+    }
+
+    public java.math.BigDecimal getShippingCost() {
+        return shippingCost;
+    }
+
+    public void setShippingCost(java.math.BigDecimal shippingCost) {
+        this.shippingCost = shippingCost;
     }
 }

@@ -70,17 +70,24 @@ public class CartService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
 
-        if (!Boolean.TRUE.equals(product.getActive())) {
-            throw new RuntimeException("El producto no esta disponible");
-        }
-
-        int safeQuantity = Math.max(1, Math.min(quantity, product.getStock()));
-
         CartItem item = cart.getItems()
                 .stream()
                 .filter(existing -> existing.getProduct().getId().equals(productId))
                 .findFirst()
                 .orElse(null);
+
+        if (quantity <= 0) {
+            if (item != null) {
+                cart.getItems().remove(item);
+            }
+            return;
+        }
+
+        if (!Boolean.TRUE.equals(product.getActive())) {
+            throw new RuntimeException("El producto no esta disponible");
+        }
+
+        int safeQuantity = Math.max(1, Math.min(quantity, product.getStock()));
 
         if (item == null) {
             item = new CartItem();
@@ -124,7 +131,9 @@ public class CartService {
                     product.getStock(),
                     item.getQuantity(),
                     amount,
-                    badges(product)
+                    badges(product),
+                    product.getFreeShipping() != null ? product.getFreeShipping() : false,
+                    product.getShippingCost() != null ? product.getShippingCost() : BigDecimal.ZERO
             ));
         }
 
@@ -139,8 +148,10 @@ public class CartService {
 
     private List<String> badges(Product product) {
         List<String> badges = new ArrayList<>();
-        badges.add("-20%");
-        if (product.getSalePrice().compareTo(BigDecimal.valueOf(500)) >= 0) {
+        if (product.getDiscountPercent() != null && product.getDiscountPercent() > 0) {
+            badges.add("-" + product.getDiscountPercent() + "%");
+        }
+        if (Boolean.TRUE.equals(product.getFreeShipping())) {
             badges.add("Envio gratis");
         }
         if (product.getStock() <= product.getMinimumStock()) {

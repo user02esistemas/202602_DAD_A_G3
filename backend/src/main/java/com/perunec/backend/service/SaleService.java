@@ -100,6 +100,11 @@ public class SaleService {
 
         sale.setTotalAmount(totalAmount);
         sale.setItems(items);
+        sale.setClientDocumentType(dto.getClientDocumentType());
+        sale.setClientDocument(dto.getClientDocument());
+        sale.setClientName(dto.getClientName());
+        sale.setClientEmail(dto.getClientEmail());
+        sale.setDocumentType(dto.getDocumentType() != null && !dto.getDocumentType().isBlank() ? dto.getDocumentType() : "BOLETA");
 
         Sale savedSale = saleRepository.save(sale);
 
@@ -110,6 +115,7 @@ public class SaleService {
         return saleRepository
                 .findAll()
                 .stream()
+                .filter(sale -> sale.getShippingAddress() == null)
                 .map(this::toResponse)
                 .toList();
     }
@@ -121,6 +127,18 @@ public class SaleService {
                 .findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Venta no encontrada"
+                ));
+
+        return toResponse(sale);
+    }
+
+    public SaleResponseDto findByReceiptCode(
+            String receiptCode
+    ) {
+        Sale sale = saleRepository
+                .findByReceiptCode(receiptCode)
+                .orElseThrow(() -> new RuntimeException(
+                        "Comprobante no encontrado con el código especificado."
                 ));
 
         return toResponse(sale);
@@ -146,7 +164,11 @@ public class SaleService {
                         item.getProductName(),
                         item.getQuantity(),
                         item.getUnitPrice(),
-                        item.getAmount()
+                        item.getAmount(),
+                        item.getProduct().getSku(),
+                        null,
+                        null,
+                        null
                 ))
                 .toList();
 
@@ -155,7 +177,13 @@ public class SaleService {
                 sale.getTotalAmount(),
                 sale.getPaymentMethod(),
                 sale.getSaleDate(),
-                items
+                items,
+                sale.getClientDocumentType(),
+                sale.getClientDocument(),
+                sale.getClientName(),
+                sale.getClientEmail(),
+                sale.getDocumentType(),
+                sale.getReceiptCode()
         );
     }
 }

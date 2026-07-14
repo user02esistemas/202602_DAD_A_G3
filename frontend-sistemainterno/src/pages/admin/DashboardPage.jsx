@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "@/components/common/PageHeader";
 import { getDashboardStats } from "@/services/dashboardService";
+import { getSales } from "@/services/saleService";
+import { getAllOrders } from "@/services/orderService";
 
 import {
   DollarSign,
@@ -20,12 +22,28 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Raw sales for client-side dynamic chart filtering
+  const [localSales, setLocalSales] = useState([]);
+  const [onlineSales, setOnlineSales] = useState([]);
+  const [startDate, setStartDate] = useState(
+    () => sessionStorage.getItem("dashboard_startDate") || ""
+  );
+  const [endDate, setEndDate] = useState(
+    () => sessionStorage.getItem("dashboard_endDate") || ""
+  );
+
   const fetchData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const stats = await getDashboardStats();
+      const [stats, localData, onlineData] = await Promise.all([
+        getDashboardStats(),
+        getSales(),
+        getAllOrders()
+      ]);
       setData(stats);
+      setLocalSales(localData || []);
+      setOnlineSales(onlineData || []);
     } catch (err) {
       console.error("Error al cargar dashboard:", err);
       setError("No se pudo cargar la información del dashboard");
@@ -38,6 +56,12 @@ function DashboardPage() {
     fetchData();
   }, []);
 
+  // Sync date filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem("dashboard_startDate", startDate);
+    sessionStorage.setItem("dashboard_endDate", endDate);
+  }, [startDate, endDate]);
+
   const formatCurrency = (value) => {
     const num = parseFloat(value) || 0;
     return `S/ ${num.toLocaleString("es-PE", {
@@ -45,6 +69,129 @@ function DashboardPage() {
       maximumFractionDigits: 2,
     })}`;
   };
+
+  // Combinar todas las ventas para cálculo de tendencias dinámicas
+  const allMergedSales = useMemo(() => {
+    const enrichedLocal = localSales.map(sale => ({ ...sale, isOnline: false }));
+    const enrichedOnline = onlineSales.map(order => ({ ...order, isOnline: true }));
+    return [...enrichedLocal, ...enrichedOnline];
+  }, [localSales, onlineSales]);
+
+  // Filtrar por fechas
+  const filteredSalesForChart = useMemo(() => {
+    return allMergedSales.filter((sale) => {
+      const dateObj = new Date(sale.saleDate || sale.createdAt);
+      const saleDateMs = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+
+      if (startDate) {
+        const start = new Date(startDate);
+        const startMs = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+        if (saleDateMs < startMs) return false;
+      }
+
+      if (endDate) {
+        const end = new Date(endDate);
+        const endMs = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+        if (saleDateMs > endMs) return false;
+      }
+
+      return true;
+    });
+  }, [allMergedSales, startDate, endDate]);
+
+  // Agrupar ventas para el gráfico (diario, semanal, mensual)
+  const chartData = useMemo(() => {
+    let start = null;
+    let end = new Date();
+
+    if (startDate) {
+      start = new Date(startDate);
+    }
+    if (endDate) {
+      end = new Date(endDate);
+    }
+
+    if (!start) {
+      start = new Date();
+      start.setDate(end.getDate() - 6);
+    }
+
+    const startCopy = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const endCopy = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    const diffTime = Math.abs(endCopy - startCopy);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+    let labels = [];
+    let values = [];
+
+    if (diffDays <= 15) {
+      const dateMap = {};
+      for (let i = 0; i < diffDays; i++) {
+        const d = new Date(startCopy);
+        d.setDate(startCopy.getDate() + i);
+        const dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`;
+        labels.push(dateStr);
+        dateMap[dateStr] = 0;
+      }
+
+      filteredSalesForChart.forEach((sale) => {
+        const d = new Date(sale.saleDate || sale.createdAt);
+        const dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`;
+        if (dateMap[dateStr] !== undefined) {
+          dateMap[dateStr] += Number(sale.totalAmount || 0);
+        }
+      });
+      values = labels.map(lbl => dateMap[lbl]);
+    } else if (diffDays <= 60) {
+      let current = new Date(startCopy);
+      while (current <= endCopy) {
+        const weekStartStr = `${current.getDate().toString().padStart(2, "0")}/${(current.getMonth() + 1).toString().padStart(2, "0")}`;
+        labels.push(`Sem: ${weekStartStr}`);
+        
+        const nextWeek = new Date(current);
+        nextWeek.setDate(current.getDate() + 7);
+        
+        let weekTotal = 0;
+        filteredSalesForChart.forEach((sale) => {
+          const saleDate = new Date(sale.saleDate || sale.createdAt);
+          const saleDateMs = new Date(saleDate.getFullYear(), saleDate.getMonth(), saleDate.getDate()).getTime();
+          if (saleDateMs >= current.getTime() && saleDateMs < nextWeek.getTime()) {
+            weekTotal += Number(sale.totalAmount || 0);
+          }
+        });
+        values.push(weekTotal);
+        current = nextWeek;
+      }
+    } else {
+      let current = new Date(startCopy.getFullYear(), startCopy.getMonth(), 1);
+      const monthsEs = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+      
+      while (current <= endCopy) {
+        const monthLabel = `${monthsEs[current.getMonth()]} ${current.getFullYear().toString().slice(-2)}`;
+        labels.push(monthLabel);
+        
+        const nextMonth = new Date(current.getFullYear(), current.getMonth() + 1, 1);
+        
+        let monthTotal = 0;
+        filteredSalesForChart.forEach((sale) => {
+          const saleDate = new Date(sale.saleDate || sale.createdAt);
+          if (saleDate >= current && saleDate < nextMonth) {
+            monthTotal += Number(sale.totalAmount || 0);
+          }
+        });
+        values.push(monthTotal);
+        current = nextMonth;
+      }
+    }
+
+    const maxVal = Math.max(...values, 100);
+
+    return {
+      labels,
+      values,
+      maxVal
+    };
+  }, [filteredSalesForChart, startDate, endDate]);
 
   if (loading) {
     return (
@@ -131,13 +278,6 @@ function DashboardPage() {
       textColor: "text-violet-600",
     },
   ];
-
-  // Find the max amount for the bar chart scale
-  const dailySales = data.dailySales || [];
-  const maxAmount =
-    dailySales.length > 0
-      ? Math.max(...dailySales.map((d) => parseFloat(d.amount) || 0))
-      : 0;
 
   const criticalStock = data.criticalStock || [];
 
@@ -238,21 +378,45 @@ function DashboardPage() {
             shadow-sm
           "
         >
-          <div className="flex items-center gap-3 mb-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 flex items-center justify-center">
-              <TrendingUp size={18} className="text-emerald-600" />
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-lg bg-emerald-50 flex items-center justify-center">
+                <TrendingUp size={18} className="text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-800">
+                  Tendencias de Ventas Diarias
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Monto total acumulado
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold text-slate-800">
-                Ventas de los Últimos 7 Días
-              </h3>
-              <p className="text-xs text-slate-400">
-                Monto total por día
-              </p>
+            
+            {/* Filtros de Fecha */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-450 uppercase tracking-wide">Inicio</span>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-450 uppercase tracking-wide">Fin</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+                />
+              </div>
             </div>
           </div>
 
-          {dailySales.length === 0 ? (
+          {chartData.labels.length === 0 ? (
             <div
               className="
                 h-72 rounded-xl bg-slate-50
@@ -263,33 +427,30 @@ function DashboardPage() {
             >
               <TrendingUp size={32} className="text-slate-300" />
               <p className="text-sm font-medium">
-                No hay datos de ventas recientes
+                No hay datos de ventas para este periodo
               </p>
             </div>
           ) : (
-            <div className="h-72 flex items-end gap-2 px-2">
-              {dailySales.map((day, index) => {
-                const amount = parseFloat(day.amount) || 0;
+            <div className="h-72 flex items-end gap-2 px-2 pb-2">
+              {chartData.labels.map((label, index) => {
+                const amount = chartData.values[index] || 0;
                 const heightPct =
-                  maxAmount > 0
-                    ? Math.max((amount / maxAmount) * 100, 4)
+                  chartData.maxVal > 0
+                    ? Math.max((amount / chartData.maxVal) * 100, 4)
                     : 4;
-
-                // Use the date label as-is (backend sends "dd/MM" format)
-                const dateLabel = day.date;
 
                 return (
                   <motion.div
-                    key={day.date}
+                    key={`${label}-${index}`}
                     initial={{ scaleY: 0 }}
                     animate={{ scaleY: 1 }}
                     transition={{
                       duration: 0.5,
-                      delay: 0.4 + index * 0.07,
+                      delay: 0.2 + index * 0.05,
                       type: "spring",
                       stiffness: 120,
                     }}
-                    className="flex-1 flex flex-col items-center origin-bottom group"
+                    className="flex-1 flex flex-col items-center origin-bottom group h-full justify-end relative"
                   >
                     {/* Tooltip on hover */}
                     <div
@@ -297,17 +458,17 @@ function DashboardPage() {
                         opacity-0 group-hover:opacity-100
                         transition-opacity duration-200
                         mb-2 px-2.5 py-1.5
-                        bg-slate-800 text-white text-xs
-                        rounded-lg font-medium
+                        bg-slate-850 text-white text-xs
+                        rounded-lg font-bold
                         whitespace-nowrap
                         pointer-events-none
+                        absolute
+                        bottom-full
+                        z-10
+                        shadow-md
                       "
                     >
                       <p>{formatCurrency(amount)}</p>
-                      <p className="text-slate-300 text-[10px]">
-                        {day.count}{" "}
-                        {day.count === 1 ? "venta" : "ventas"}
-                      </p>
                     </div>
 
                     {/* Bar */}
@@ -324,8 +485,8 @@ function DashboardPage() {
                     />
 
                     {/* Date label */}
-                    <p className="text-[11px] text-slate-500 mt-2 font-medium">
-                      {dateLabel}
+                    <p className="text-[10px] text-slate-500 mt-2 font-bold tracking-wide">
+                      {label}
                     </p>
                   </motion.div>
                 );

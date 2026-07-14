@@ -39,6 +39,8 @@ public class UserCreateRequestDto {
     )
     private Long roleId;
 
+    private String phone;
+
     public UserCreateRequestDto() {}
 
     public String getFirstName() {
@@ -89,5 +91,13 @@ public class UserCreateRequestDto {
             Long roleId
     ) {
         this.roleId = roleId;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 }

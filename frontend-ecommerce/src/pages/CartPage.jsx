@@ -12,18 +12,14 @@ import { ConfirmModal } from "../components/ConfirmModal";
 const LOCATION_KEY = "perunec_delivery_location";
 
 export function CartPage({ embedded = false, onContinue }) {
-  const { items, syncItem, remove, subtotal } = useCart();
+  const { items, syncItem, remove, subtotal, productShippingTotal } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [removeId, setRemoveId] = useState(null);
 
   const delivery = sessionStorage.getItem(LOCATION_KEY);
-  let shipping = 0;
-  if (delivery) {
-    if (delivery === "Chiclayo") shipping = 10;
-    else if (delivery === "Lima") shipping = 15;
-    else shipping = 20;
-  }
+  // Use product-level shipping costs (sum of shippingCost for items without freeShipping)
+  const shipping = productShippingTotal ?? 0;
 
   // Warnings for live stock changes in cart items
   const hasStockError = items.some(item => item.product.stock <= 0 || item.quantity > item.product.stock);
@@ -70,7 +66,7 @@ export function CartPage({ embedded = false, onContinue }) {
       <aside className="summary">
         <h2>Resumen</h2>
         <p><span>Subtotal</span><strong>{money(subtotal)}</strong></p>
-        <p><span>Envío</span><strong>{delivery ? money(shipping) : "Se calculará al iniciar sesión"}</strong></p>
+        <p><span>Envío</span><strong>{shipping > 0 ? money(shipping) : "Gratis"}</strong></p>
         <p className="total"><span>Total</span><strong>{money(subtotal + shipping)}</strong></p>
         <button
           className="primary wide"

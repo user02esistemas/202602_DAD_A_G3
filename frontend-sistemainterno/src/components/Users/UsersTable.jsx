@@ -10,6 +10,7 @@ function UsersTable({
   onEdit,
   onDeactivate,
   onActivate,
+  startIndex = 0,
 }) {
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -29,7 +30,7 @@ function UsersTable({
           md:grid
         "
       >
-        <span className="col-span-1">ID</span>
+        <span className="col-span-1">N°</span>
         <span className="col-span-3">Nombre</span>
         <span className="col-span-3">Correo</span>
         <span className="col-span-2">Rol</span>
@@ -49,7 +50,7 @@ function UsersTable({
             No hay usuarios registrados.
           </div>
         ) : (
-          users.map((user) => (
+          users.map((user, index) => (
             <div
               key={user.id}
               className="
@@ -77,7 +78,7 @@ function UsersTable({
                     text-slate-700
                   "
                 >
-                  {user.id}
+                  {startIndex + index + 1}
                 </span>
               </div>
 

@@ -1,0 +1,2 @@
+ALTER TABLE claims
+    ADD COLUMN IF NOT EXISTS product_sku VARCHAR(100);

@@ -35,6 +35,8 @@ export function CartProvider({ children }) {
         salePrice: item.unitPrice,
         stock: item.stock,
         badges: item.badges || [],
+        freeShipping: item.freeShipping ?? false,
+        shippingCost: item.shippingCost ?? 0,
       },
     }));
 
@@ -131,9 +133,14 @@ export function CartProvider({ children }) {
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + item.quantity * Number(item.product.salePrice || 0), 0);
+  // Sum shippingCost only for products that don't have free shipping
+  const productShippingTotal = items.reduce((sum, item) => {
+    if (item.product.freeShipping) return sum;
+    return sum + Number(item.product.shippingCost || 0);
+  }, 0);
 
   return (
-    <CartContext.Provider value={{ items, add, syncItem, remove, clear, totalItems, subtotal, mergeAnonymousCart }}>
+    <CartContext.Provider value={{ items, add, syncItem, remove, clear, totalItems, subtotal, productShippingTotal, mergeAnonymousCart }}>
       {children}
       {toast && <div className="toast">{toast}</div>}
     </CartContext.Provider>

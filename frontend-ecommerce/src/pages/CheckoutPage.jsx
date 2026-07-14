@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Check } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import api from "../api";
@@ -14,11 +14,12 @@ const LOCATION_KEY = "perunec_delivery_location";
 
 export function CheckoutPage() {
   const { user } = useAuth();
-  const { items, subtotal, clear } = useCart();
+  const { items, subtotal, productShippingTotal, clear } = useCart();
   const [step, setStep] = useState(1);
   const [payment, setPayment] = useState("yape");
-  const [shippingAddress, setShippingAddress] = useState("");
+  const [shippingAddress, setShippingAddress] = useState(() => sessionStorage.getItem("perunec_exact_address") || "");
   const [order, setOrder] = useState(null);
+  const [searchingMap, setSearchingMap] = useState(false);
 
   // States for Credit Card
   const [cardDetails, setCardDetails] = useState({ cardNumber: "", expiry: "", cvv: "", cardholder: "" });
@@ -26,12 +27,162 @@ export function CheckoutPage() {
   const [useSavedCard, setUseSavedCard] = useState(true);
 
   const delivery = sessionStorage.getItem(LOCATION_KEY) || "Chiclayo";
-  let shipping = 0;
-  if (delivery === "Chiclayo") shipping = 10;
-  else if (delivery === "Lima") shipping = 15;
-  else shipping = 20;
+  // Use product-level shipping costs. productShippingTotal = sum of shippingCost for items without freeShipping.
+  const shipping = productShippingTotal ?? 0;
 
   const navigate = useNavigate();
+  const mapRef = useRef(null);
+  const markerRef = useRef(null);
+
+  // Initialize Map when reaching step 3 (Confirmación)
+  useEffect(() => {
+    if (step !== 3) return;
+
+    const initMap = () => {
+      if (!window.L) return;
+
+      // Fix Leaflet marker icons in bundlers/React by pointing directly to unpkg CDN
+      delete window.L.Icon.Default.prototype._getIconUrl;
+      window.L.Icon.Default.mergeOptions({
+        iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
+      });
+
+      const defaultCoords = delivery === "Lima" 
+        ? [-12.0464, -77.0428] 
+        : [-6.7719, -79.8441]; // Chiclayo
+
+      const mapContainer = document.getElementById("checkout-map");
+      if (!mapContainer) return;
+      
+      if (mapRef.current) {
+        mapRef.current.remove();
+      }
+
+      const map = window.L.map("checkout-map");
+      mapRef.current = map;
+
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(map);
+
+      let marker = window.L.marker(defaultCoords, { draggable: true }).addTo(map);
+      markerRef.current = marker;
+
+      const updateAddressFromCoords = async (lat, lng) => {
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+          const data = await res.json();
+          if (data && data.address) {
+            const addr = data.address;
+            
+            // Extract and format clean address parts
+            const road = addr.road || addr.pedestrian || addr.path || "";
+            const houseNumber = addr.house_number || "";
+            const neighborhood = addr.neighbourhood || addr.suburb || addr.residential || "";
+            const city = addr.city || addr.town || addr.village || addr.county || "";
+
+            const parts = [];
+            if (road) {
+              parts.push(road + (houseNumber ? " " + houseNumber : ""));
+            }
+            if (neighborhood) {
+              parts.push(neighborhood);
+            }
+            if (city) {
+              parts.push(city);
+            }
+
+            const formatted = parts.length > 0 ? parts.join(", ") : data.display_name;
+            setShippingAddress(formatted);
+          }
+        } catch (err) {
+          console.error("Geocoding failed", err);
+        }
+      };
+
+      // Initial address pull based on defaults or prefilled value
+      const checkAddressCoords = async () => {
+        if (shippingAddress.trim()) {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(shippingAddress)}&limit=1`);
+            const data = await res.json();
+            if (data && data.length > 0) {
+              const { lat, lon } = data[0];
+              const coords = [parseFloat(lat), parseFloat(lon)];
+              map.setView(coords, 17);
+              marker.setLatLng(coords);
+              return;
+            }
+          } catch (e) {
+            console.error("Geocoding prefilled address failed", e);
+          }
+        }
+        map.setView(defaultCoords, 15);
+        marker.setLatLng(defaultCoords);
+        updateAddressFromCoords(defaultCoords[0], defaultCoords[1]);
+      };
+
+      checkAddressCoords();
+
+      marker.on("dragend", (e) => {
+        const { lat, lng } = e.target.getLatLng();
+        updateAddressFromCoords(lat, lng);
+      });
+
+      map.on("click", (e) => {
+        const { lat, lng } = e.latlng;
+        marker.setLatLng([lat, lng]);
+        updateAddressFromCoords(lat, lng);
+      });
+    };
+
+    // Delay slightly to ensure map container has mounted in DOM
+    const timer = setTimeout(initMap, 150);
+
+    return () => {
+      clearTimeout(timer);
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+      markerRef.current = null;
+    };
+  }, [step, delivery]);
+
+  // Handle Geocoding Search based on user address input
+  const handleLocateOnMap = async () => {
+    if (!shippingAddress.trim()) {
+      alert("Por favor, escribe primero la dirección de tu casa.");
+      return;
+    }
+    setSearchingMap(true);
+    try {
+      // Append delivery city to limit and optimize search bounds
+      const query = `${shippingAddress.trim()}, ${delivery}, Peru`;
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const { lat, lon } = data[0];
+        const newCoords = [parseFloat(lat), parseFloat(lon)];
+        
+        if (mapRef.current) {
+          mapRef.current.setView(newCoords, 17);
+        }
+        if (markerRef.current) {
+          markerRef.current.setLatLng(newCoords);
+        }
+      } else {
+        alert(`No pudimos ubicar "${shippingAddress}" en ${delivery}. Por favor, selecciona el punto manualmente haciendo clic en el mapa.`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Ocurrió un error al buscar la dirección en el mapa.");
+    } finally {
+      setSearchingMap(false);
+    }
+  };
 
   if (!user) return <Navigate to="/login?next=/checkout&alert=checkout" />;
 
@@ -110,16 +261,72 @@ export function CheckoutPage() {
         )}
         {step === 3 && (
           <CheckoutShell subtotal={subtotal} shipping={shipping}>
-            <h1>Confirmación</h1>
-            <input placeholder="Calle y número de casa" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} required />
-            <input value={delivery} disabled style={{ background: "#f1f3f7", fontWeight: "bold" }} />
+            <h1>Dirección de Entrega</h1>
+            
+            <div style={{ position: "relative", marginBottom: "14px", display: "flex", gap: "8px" }}>
+              <div style={{ position: "relative", flex: 1 }}>
+                <MapPin size={16} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af" }} />
+                <input 
+                  placeholder="Escribe la dirección de tu casa (Ej: Av. Balta 123)" 
+                  value={shippingAddress} 
+                  onChange={(e) => setShippingAddress(e.target.value)} 
+                  required 
+                  style={{ paddingLeft: "32px", width: "100%" }}
+                />
+              </div>
+              <button 
+                type="button" 
+                onClick={handleLocateOnMap}
+                disabled={searchingMap}
+                style={{ 
+                  padding: "0 16px", 
+                  fontSize: "11px", 
+                  borderRadius: "8px", 
+                  border: "1px solid #d8dee8",
+                  cursor: "pointer", 
+                  fontWeight: "bold",
+                  background: "#f3f4f6",
+                  color: "#1f2937",
+                  height: "42px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  whiteSpace: "nowrap"
+                }}
+              >
+                {searchingMap ? "Buscando..." : "Ubicar en Mapa"}
+              </button>
+            </div>
+
+            <div style={{ marginBottom: "12px" }}>
+              <span style={{ fontSize: "11px", fontWeight: "bold", color: "#6b7280", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                O confirma/ajusta la posición en el mapa:
+              </span>
+              <div 
+                id="checkout-map" 
+                style={{ 
+                  height: "220px", 
+                  width: "100%", 
+                  borderRadius: "12px", 
+                  border: "1px solid #d1d5db",
+                  boxShadow: "inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)",
+                  zIndex: 1
+                }} 
+              />
+              <span style={{ fontSize: "10px", color: "#9ca3af", marginTop: "4px", display: "block" }}>
+                💡 Puedes arrastrar el marcador azul o hacer clic en cualquier punto para corregir la ubicación exacta de tu casa.
+              </span>
+            </div>
+            
+            <input value={delivery} disabled style={{ background: "#f1f3f7", fontWeight: "bold", width: "100%", marginBottom: "14px" }} />
+            
             <p style={{ margin: "14px 0" }}>Pago seleccionado: <strong style={{ color: "#e31a22" }}>{payment.toUpperCase()}</strong></p>
             {payment === "tarjeta" && (
               <div style={{ background: "#f1f5f9", padding: "10px", borderRadius: "8px", marginBottom: "14px", fontSize: "14px" }}>
                 Tarjeta: <strong>•••• •••• •••• {useSavedCard ? JSON.parse(localStorage.getItem(`perunec_user_card_${user.id}`))?.cardNumber?.slice(-4) : cardDetails.cardNumber.slice(-4)}</strong>
               </div>
             )}
-            <div style={{ borderTop: "1px solid #e1e6ef", padding: "10px 0" }}>
+            <div style={{ borderTop: "1px solid #e1e6ef", padding: "10px 0", marginBottom: "14px" }}>
               <strong>Hardware a adquirir:</strong>
               {items.map((item) => <p key={item.productId} style={{ margin: "6px 0", fontSize: "14px" }}>{item.quantity} x {item.product.name}</p>)}
             </div>
@@ -130,7 +337,11 @@ export function CheckoutPage() {
           <section className="success">
             <div className="success-icon"><Check /></div>
             <h1>¡Tu compra fue exitosa, {user.firstName}!</h1>
-            <p>Número de Pedido: <strong>#{order?.id}</strong></p>
+            {order?.receiptCode ? (
+              <p style={{ fontSize: "16px", margin: "6px 0" }}>Código de Pedido: <strong>{order.receiptCode}</strong></p>
+            ) : (
+              <p>Número de Pedido: <strong>#{order?.id}</strong></p>
+            )}
             <p>Entrega estimada: <strong>{order?.estimatedDelivery?.slice(0, 10)}</strong></p>
             <button className="primary" onClick={() => navigate("/mi-cuenta/pedidos")}>Ver mis pedidos</button>
             <button onClick={() => navigate("/")} style={{ border: "1px solid #d8dee8", borderRadius: "8px", padding: "10px 18px", marginTop: "10px" }}>Seguir comprando</button>

@@ -1,0 +1,45 @@
+package com.perunec.backend.controller;
+
+import java.util.List;
+import java.util.Map;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import com.perunec.backend.dto.ClaimRequestDto;
+import com.perunec.backend.dto.ClaimResponseDto;
+import com.perunec.backend.service.ClaimService;
+
+@RestController
+@RequestMapping("/api/claims")
+public class ClaimController {
+
+    private final ClaimService service;
+
+    public ClaimController(ClaimService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ClaimResponseDto createClaim(@Valid @RequestBody ClaimRequestDto dto) {
+        return service.createClaim(dto);
+    }
+
+    @GetMapping
+    public List<ClaimResponseDto> getAllClaims() {
+        return service.findAllClaims();
+    }
+
+    @PutMapping("/{id}/status")
+    public ClaimResponseDto updateStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String status = body.get("status");
+        String resolution = body.get("resolution");
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("El estado es obligatorio");
+        }
+        return service.updateClaimStatus(id, status.trim().toUpperCase(), resolution);
+    }
+}

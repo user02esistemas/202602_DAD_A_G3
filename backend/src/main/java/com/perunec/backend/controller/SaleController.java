@@ -1,6 +1,7 @@
 package com.perunec.backend.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.Valid;
 
@@ -10,17 +11,21 @@ import org.springframework.web.bind.annotation.*;
 import com.perunec.backend.dto.SaleRequestDto;
 import com.perunec.backend.dto.SaleResponseDto;
 import com.perunec.backend.service.SaleService;
+import com.perunec.backend.service.EmailService;
 
 @RestController
 @RequestMapping("/api/sales")
 public class SaleController {
 
     private final SaleService service;
+    private final EmailService emailService;
 
     public SaleController(
-            SaleService service
+            SaleService service,
+            EmailService emailService
     ) {
         this.service = service;
+        this.emailService = emailService;
     }
 
     @PostMapping
@@ -44,5 +49,29 @@ public class SaleController {
             Long id
     ) {
         return service.findById(id);
+    }
+
+    @GetMapping("/code/{receiptCode}")
+    public SaleResponseDto getByReceiptCode(
+            @PathVariable
+            String receiptCode
+    ) {
+        return service.findByReceiptCode(receiptCode);
+    }
+
+    @PostMapping("/{id}/send-email")
+    public Map<String, String> sendReceiptEmail(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String email = body.get("email");
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("El correo electrónico es obligatorio.");
+        }
+
+        SaleResponseDto sale = service.findById(id);
+        emailService.sendReceiptEmail(sale, email.trim());
+
+        return Map.of("message", "Comprobante enviado correctamente a " + email.trim());
     }
 }

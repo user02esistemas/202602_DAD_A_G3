@@ -11,5 +11,5 @@ export const getImageUrl = (path) => {
     return path;
   }
 
-  return `${API_URL}${path}`;
+  return encodeURI(`${API_URL}${path}`);
 };

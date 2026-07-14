@@ -56,9 +56,26 @@ public class UserService {
                                 user.getEmail(),
                                 user.getRole().getId(),
                                 user.getRole().getName(),
-                                user.getActive()
+                                user.getActive(),
+                                user.getPhone()
                         )
                 );
+    }
+
+    public java.util.List<UserResponseDto> findAllList() {
+        return userRepository.findAll(Sort.by("id").ascending())
+                .stream()
+                .map(user -> new UserResponseDto(
+                        user.getId(),
+                        user.getFirstName(),
+                        user.getLastName(),
+                        user.getEmail(),
+                        user.getRole().getId(),
+                        user.getRole().getName(),
+                        user.getActive(),
+                        user.getPhone()
+                ))
+                .toList();
     }
 
     public UserResponseDto create(
@@ -109,6 +126,8 @@ public class UserService {
 
         user.setRole(role);
 
+        user.setPhone(dto.getPhone());
+
         User savedUser =
                 userRepository.save(user);
 
@@ -119,7 +138,8 @@ public class UserService {
                 savedUser.getEmail(),
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
-                savedUser.getActive()
+                savedUser.getActive(),
+                savedUser.getPhone()
         );
     }
 
@@ -176,6 +196,8 @@ public class UserService {
 
         user.setRole(role);
 
+        user.setPhone(dto.getPhone());
+
         User savedUser =
                 userRepository.save(user);
 
@@ -186,7 +208,8 @@ public class UserService {
                 savedUser.getEmail(),
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
-                savedUser.getActive()
+                savedUser.getActive(),
+                savedUser.getPhone()
         );
     }
 
@@ -214,7 +237,8 @@ public class UserService {
                 savedUser.getEmail(),
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
-                savedUser.getActive()
+                savedUser.getActive(),
+                savedUser.getPhone()
         );
     }
 
@@ -242,7 +266,27 @@ public class UserService {
                 savedUser.getEmail(),
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
-                savedUser.getActive()
+                savedUser.getActive(),
+                savedUser.getPhone()
         );
     }
-}
+
+    public java.util.List<UserResponseDto> findByRoleName(
+            String roleName
+    ) {
+        return userRepository.findByRoleNameAndActiveTrue(roleName).stream()
+                .map(user ->
+                        new UserResponseDto(
+                                user.getId(),
+                                user.getFirstName(),
+                                user.getLastName(),
+                                user.getEmail(),
+                                user.getRole().getId(),
+                                user.getRole().getName(),
+                                user.getActive(),
+                                user.getPhone()
+                        )
+                )
+                .toList();
+    }
+}

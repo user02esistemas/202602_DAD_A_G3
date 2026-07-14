@@ -20,8 +20,8 @@ public class ProductCreateRequestDto {
     private String name;
 
     @Size(
-            max = 1000,
-            message = "La descripcion no debe superar los 1000 caracteres"
+            max = 10000,
+            message = "La descripcion no debe superar los 10000 caracteres"
     )
     private String description;
 
@@ -33,6 +33,8 @@ public class ProductCreateRequestDto {
             message = "El SKU no debe superar los 50 caracteres"
     )
     private String sku;
+
+    private String factoryCode;
 
     @NotNull(
             message = "El precio de venta es obligatorio"
@@ -85,6 +87,7 @@ public class ProductCreateRequestDto {
     private Long supplierId;
     private Integer discountPercent = 0;
     private Boolean freeShipping = false;
+    private java.math.BigDecimal shippingCost = java.math.BigDecimal.ZERO;
 
     public ProductCreateRequestDto() {
     }
@@ -117,6 +120,16 @@ public class ProductCreateRequestDto {
             String sku
     ) {
         this.sku = sku;
+    }
+
+    public String getFactoryCode() {
+        return factoryCode;
+    }
+
+    public void setFactoryCode(
+            String factoryCode
+    ) {
+        this.factoryCode = factoryCode;
     }
 
     public BigDecimal getSalePrice() {
@@ -203,5 +216,13 @@ public class ProductCreateRequestDto {
 
     public void setFreeShipping(Boolean freeShipping) {
         this.freeShipping = freeShipping;
+    }
+
+    public java.math.BigDecimal getShippingCost() {
+        return shippingCost;
+    }
+
+    public void setShippingCost(java.math.BigDecimal shippingCost) {
+        this.shippingCost = shippingCost;
     }
 }

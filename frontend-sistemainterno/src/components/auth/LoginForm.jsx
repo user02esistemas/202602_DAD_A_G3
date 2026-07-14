@@ -59,6 +59,10 @@ function LoginForm() {
       const role = response.role?.toUpperCase();
       if (role === "ADMINISTRADOR") {
         navigate("/admin");
+      } else if (role === "CAJERO") {
+        navigate("/personal/cajero");
+      } else if (role === "ALMACENERO") {
+        navigate("/personal/almacenero");
       } else if (role === "PERSONAL") {
         navigate("/personal");
       } else if (role === "REPARTIDOR") {

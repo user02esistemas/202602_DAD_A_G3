@@ -11,19 +11,37 @@ public class SaleResponseDto {
     private String paymentMethod;
     private LocalDateTime saleDate;
     private List<SaleItemResponseDto> items;
+    private String clientDocumentType;
+    private String clientDocument;
+    private String clientName;
+    private String clientEmail;
+    private String documentType;
+    private String receiptCode;
 
     public SaleResponseDto(
             Long id,
             BigDecimal totalAmount,
             String paymentMethod,
             LocalDateTime saleDate,
-            List<SaleItemResponseDto> items
+            List<SaleItemResponseDto> items,
+            String clientDocumentType,
+            String clientDocument,
+            String clientName,
+            String clientEmail,
+            String documentType,
+            String receiptCode
     ) {
         this.id = id;
         this.totalAmount = totalAmount;
         this.paymentMethod = paymentMethod;
         this.saleDate = saleDate;
         this.items = items;
+        this.clientDocumentType = clientDocumentType;
+        this.clientDocument = clientDocument;
+        this.clientName = clientName;
+        this.clientEmail = clientEmail;
+        this.documentType = documentType;
+        this.receiptCode = receiptCode;
     }
 
     public Long getId() {
@@ -44,5 +62,29 @@ public class SaleResponseDto {
 
     public List<SaleItemResponseDto> getItems() {
         return items;
+    }
+
+    public String getClientDocumentType() {
+        return clientDocumentType;
+    }
+
+    public String getClientDocument() {
+        return clientDocument;
+    }
+
+    public String getClientName() {
+        return clientName;
+    }
+
+    public String getClientEmail() {
+        return clientEmail;
+    }
+
+    public String getDocumentType() {
+        return documentType;
+    }
+
+    public String getReceiptCode() {
+        return receiptCode;
     }
 }

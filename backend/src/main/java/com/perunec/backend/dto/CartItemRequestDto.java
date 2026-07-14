@@ -9,7 +9,7 @@ public class CartItemRequestDto {
     private Long productId;
 
     @NotNull
-    @Min(1)
+    @Min(0)
     private Integer quantity;
 
     public Long getProductId() {

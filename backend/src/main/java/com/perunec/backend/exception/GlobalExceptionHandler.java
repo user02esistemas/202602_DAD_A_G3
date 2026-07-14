@@ -19,19 +19,20 @@ public class GlobalExceptionHandler {
     public Map<String, String> handleValidation(
             MethodArgumentNotValidException ex
     ) {
-
+        System.err.println("--- ERROR DE VALIDACIÓN DETECTADO ---");
         Map<String, String> errors =
                 new HashMap<>();
 
         ex.getBindingResult()
                 .getFieldErrors()
-                .forEach(error ->
+                .forEach(error -> {
+                        System.err.println("Campo: " + error.getField() + " - Mensaje: " + error.getDefaultMessage());
                         errors.put(
                                 error.getField(),
                                 error.getDefaultMessage()
-                        )
-                );
-
+                        );
+                });
+        System.err.println("-------------------------------------");
         return errors;
     }
 

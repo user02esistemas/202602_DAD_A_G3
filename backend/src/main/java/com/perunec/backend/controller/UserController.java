@@ -22,13 +22,14 @@ public class UserController {
     }
 
     @GetMapping
-    public Page<UserResponseDto> getAll(
-            @RequestParam(defaultValue = "0")
-            int page
+    public org.springframework.http.ResponseEntity<?> getAll(
+            @RequestParam(required = false)
+            Integer page
     ) {
-
-        return service.findAll(page);
-
+        if (page == null) {
+            return org.springframework.http.ResponseEntity.ok(service.findAllList());
+        }
+        return org.springframework.http.ResponseEntity.ok(service.findAll(page));
     }
 
     @PostMapping

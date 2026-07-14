@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Minus } from "lucide-react";
+import { Minus, Truck } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useStockSocket } from "../hooks/useStockSocket";
 import api, { imageUrl } from "../api";
@@ -42,7 +42,7 @@ export function ProductDetailPage() {
     const y = ((e.clientY - top) / height) * 100;
     setZoomStyle({
       display: "block",
-      backgroundImage: `url(${imageUrl(activeImage) || fallbackImage(product.name)})`,
+      backgroundImage: `url("${imageUrl(activeImage) || fallbackImage(product.name)}")`,
       backgroundPosition: `${x}% ${y}%`,
       backgroundSize: "220%"
     });
@@ -100,6 +100,31 @@ export function ProductDetailPage() {
             {hasDiscount && <del style={{ color: "#9ca3af", marginRight: "10px" }}>{money(regularPrice)}</del>}
             <strong className="big-price" style={{ display: "inline-block", margin: 0 }}>{money(product.salePrice)}</strong>
           </div>
+
+          {/* Shipping info */}
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            padding: "10px 14px",
+            borderRadius: "8px",
+            background: product.freeShipping ? "#f0fdf4" : (Number(product.shippingCost) > 0 ? "#fffbeb" : "#f8fafc"),
+            border: `1px solid ${product.freeShipping ? "#bbf7d0" : (Number(product.shippingCost) > 0 ? "#fde68a" : "#e2e8f0")}`,
+            marginBottom: "14px",
+            fontSize: "14px",
+            fontWeight: "750"
+          }}>
+            <Truck size={18} color={product.freeShipping ? "#16a34a" : (Number(product.shippingCost) > 0 ? "#d97706" : "#6b7280")} />
+            {product.freeShipping ? (
+              <span style={{ color: "#15803d" }}>Envío Gratis incluido</span>
+            ) : Number(product.shippingCost) > 0 ? (
+              <span style={{ color: "#92400e" }}>
+                Costo de envío: <strong style={{ color: "#d97706" }}>{money(Number(product.shippingCost))}</strong>
+              </span>
+            ) : (
+              <span style={{ color: "#6b7280" }}>Envío a calcular según destino</span>
+            )}
+          </div>
           <p className={product.stock === 0 ? "stock warn" : isLowStock ? "stock warn" : "stock"} style={{ color: product.stock === 0 || isLowStock ? "#d97706" : "#047857" }}>
             {product.stock === 0
               ? "Stock agotado"
@@ -113,7 +138,7 @@ export function ProductDetailPage() {
             <button disabled={quantity >= product.stock} onClick={() => setQuantity(quantity + 1)}>+</button>
           </div>
           <button className="primary wide" disabled={!product.stock} onClick={() => add(product, quantity)}>AGREGAR AL CARRITO</button>
-          <p style={{ marginTop: "20px" }}>{product.description || "Ficha técnica pendiente de registrar desde el sistema interno."}</p>
+          <p style={{ marginTop: "20px", whiteSpace: "pre-wrap" }}>{product.description || "Ficha técnica pendiente de registrar desde el sistema interno."}</p>
         </div>
       </section>
     </Layout>

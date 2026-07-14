@@ -25,4 +25,9 @@ public interface UserRepository
             String dni
     );
 
+    java.util.List<User> findByRoleNameAndActiveTrue(
+            String roleName
+    );
+
 }
+

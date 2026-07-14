@@ -16,6 +16,10 @@ import {
   PanelLeftOpen,
   LogOut,
   Image as ImageIcon,
+  ClipboardList,
+  BarChart2,
+  FileText,
+  MessageSquare
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,14 +31,24 @@ const menu = [
     icon: LayoutDashboard,
   },
   {
-    name: "Dashboard Personal",
-    path: "/personal",
+    name: "Dashboard Cajero",
+    path: "/personal/cajero",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Dashboard Almacenero",
+    path: "/personal/almacenero",
     icon: LayoutDashboard,
   },
   {
     name: "Dashboard Repartidor",
     path: "/repartidor",
     icon: LayoutDashboard,
+  },
+  {
+    name: "Pedidos a Entregar",
+    path: "/repartidor/pedidos",
+    icon: ClipboardList,
   },
   {
     name: "Usuarios",
@@ -71,6 +85,46 @@ const menu = [
     path: "/shop",
     icon: ShoppingCart,
   },
+  {
+    name: "Historial de Ventas",
+    path: "/personal/ventas",
+    icon: FileText,
+  },
+  {
+    name: "Buzón de Reclamos",
+    path: "/admin/reclamos",
+    icon: MessageSquare,
+  },
+  {
+    name: "Buzón de Reclamos ",
+    path: "/personal/reclamos",
+    icon: MessageSquare,
+  },
+  {
+    name: "Despachos y Envíos",
+    path: "/admin/despachos",
+    icon: Truck,
+  },
+  {
+    name: "Pedidos Proveedores",
+    path: "/admin/pedidos-proveedores",
+    icon: Truck,
+  },
+  {
+    name: "Recepción Mercadería",
+    path: "/almacenero/recepcion",
+    icon: Package,
+  },
+  {
+    name: "Reportes de Ventas",
+    path: "/admin/reportes",
+    icon: BarChart2,
+  },
+  {
+    name: "Preparación de Pedidos",
+    path: "/almacenero/preparacion",
+    icon: ClipboardList,
+  },
 ];
 
 function Sidebar() {
@@ -106,18 +160,49 @@ function Sidebar() {
   const filteredMenu = menu.filter((item) => {
     if (role === "ADMINISTRADOR") {
       if (item.path === "/shop") return false;
-      if (item.path === "/personal") return false;
       if (item.path === "/repartidor") return false;
+      if (item.path === "/repartidor/pedidos") return false;
+      if (item.path === "/personal/cajero") return false;
+      if (item.path === "/personal/almacenero") return false;
+      if (item.path === "/almacenero/preparacion") return false;
+      if (item.path === "/almacenero/recepcion") return false;
+      if (item.path === "/personal/reclamos") return false; // Use admin version instead
       return true;
+    }
+    if (role === "CAJERO") {
+      return (
+        item.path === "/personal/cajero" || 
+        item.path === "/shop" || 
+        item.path === "/personal/ventas" || 
+        item.path === "/personal/reclamos"
+      );
+    }
+    if (role === "ALMACENERO") {
+      return (
+        item.path === "/personal/almacenero" ||
+        item.path === "/almacenero/preparacion" ||
+        item.path === "/admin/despachos" ||
+        item.path === "/almacenero/recepcion"
+      );
     }
     if (role === "PERSONAL") {
       if (subrole === "almacenero") {
-        return item.path === "/personal";
+        return (
+          item.path === "/personal/almacenero" ||
+          item.path === "/almacenero/preparacion" ||
+          item.path === "/admin/despachos" ||
+          item.path === "/almacenero/recepcion"
+        );
       }
-      return item.path === "/personal" || item.path === "/shop";
+      return (
+        item.path === "/personal/cajero" || 
+        item.path === "/shop" || 
+        item.path === "/personal/ventas" || 
+        item.path === "/personal/reclamos"
+      );
     }
     if (role === "REPARTIDOR") {
-      return item.path === "/repartidor";
+      return item.path === "/repartidor" || item.path === "/repartidor/pedidos";
     }
     return true;
   });
@@ -223,8 +308,45 @@ function Sidebar() {
         />
       </div>
 
+      {/* Selector de Subrol para Personal */}
+      {role === "PERSONAL" && !sidebarCollapsed && (
+        <div className="px-4 py-3 border-b border-slate-200">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Rol de Operación</p>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              onClick={() => {
+                localStorage.setItem("personal_subrole", "cajero");
+                window.dispatchEvent(new CustomEvent("subroleChange"));
+                navigate("/personal/cajero");
+              }}
+              className={`rounded-lg py-1.5 text-xs font-semibold tracking-wide transition-all cursor-pointer ${
+                subrole === "cajero"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Cajero
+            </button>
+            <button
+              onClick={() => {
+                localStorage.setItem("personal_subrole", "almacenero");
+                window.dispatchEvent(new CustomEvent("subroleChange"));
+                navigate("/personal/almacenero");
+              }}
+              className={`rounded-lg py-1.5 text-xs font-semibold tracking-wide transition-all cursor-pointer ${
+                subrole === "almacenero"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Almacenero
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Menú */}
-      <nav className="flex-1 px-2 py-4">
+      <nav className="flex-1 px-2 py-4 overflow-y-auto min-h-0">
         {filteredMenu.map((item) => {
           const Icon = item.icon;
 
@@ -232,7 +354,7 @@ function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path}
-              end={item.path === "/admin"}
+              end={item.path === "/admin" || item.path === "/repartidor" || item.path === "/personal/cajero" || item.path === "/personal/almacenero"}
               className={({ isActive }) =>
                 `
                 flex

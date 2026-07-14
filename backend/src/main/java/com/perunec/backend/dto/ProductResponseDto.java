@@ -10,6 +10,7 @@ public class ProductResponseDto {
     private String name;
     private String description;
     private String sku;
+    private String factoryCode;
     private String imageUrl;
     private BigDecimal salePrice;
     private BigDecimal costPrice;
@@ -28,6 +29,7 @@ public class ProductResponseDto {
     private BigDecimal regularPrice;
     private Integer discountPercent;
     private Boolean freeShipping;
+    private java.math.BigDecimal shippingCost;
     private List<ProductImageDto> images;
 
     public ProductResponseDto(
@@ -35,6 +37,7 @@ public class ProductResponseDto {
             String name,
             String description,
             String sku,
+            String factoryCode,
             String imageUrl,
             BigDecimal salePrice,
             BigDecimal costPrice,
@@ -53,12 +56,14 @@ public class ProductResponseDto {
             BigDecimal regularPrice,
             Integer discountPercent,
             Boolean freeShipping,
+            java.math.BigDecimal shippingCost,
             List<ProductImageDto> images
     ) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.sku = sku;
+        this.factoryCode = factoryCode;
         this.imageUrl = imageUrl;
         this.salePrice = salePrice;
         this.costPrice = costPrice;
@@ -77,6 +82,7 @@ public class ProductResponseDto {
         this.regularPrice = regularPrice;
         this.discountPercent = discountPercent;
         this.freeShipping = freeShipping;
+        this.shippingCost = shippingCost;
         this.images = images;
     }
 
@@ -94,6 +100,10 @@ public class ProductResponseDto {
 
     public String getSku() {
         return sku;
+    }
+
+    public String getFactoryCode() {
+        return factoryCode;
     }
 
     public BigDecimal getSalePrice() {
@@ -170,6 +180,14 @@ public class ProductResponseDto {
 
     public void setFreeShipping(Boolean freeShipping) {
         this.freeShipping = freeShipping;
+    }
+
+    public java.math.BigDecimal getShippingCost() {
+        return shippingCost;
+    }
+
+    public void setShippingCost(java.math.BigDecimal shippingCost) {
+        this.shippingCost = shippingCost;
     }
 
     public List<ProductImageDto> getImages() {

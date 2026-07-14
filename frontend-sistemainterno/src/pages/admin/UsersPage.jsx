@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus, Search, Users, Briefcase, ArrowUpDown } from "lucide-react";
 
 import PageHeader from "@/components/common/PageHeader";
 import api from "@/services/api";
@@ -23,13 +23,12 @@ const initialForm = {
   email: "",
   password: "",
   roleId: "",
+  phone: "",
 };
 
 function UsersPage() {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -43,13 +42,39 @@ function UsersPage() {
   const [showActivateConfirm, setShowActivateConfirm] = useState(false);
   const [form, setForm] = useState(initialForm);
 
+  // Client-side Filter/Search States
+  const [activeTab, setActiveTab] = useState(
+    () => sessionStorage.getItem("users_activeTab") || "trabajadores"
+  );
+  const [searchQuery, setSearchQuery] = useState(
+    () => sessionStorage.getItem("users_searchQuery") || ""
+  );
+  const [roleFilter, setRoleFilter] = useState(
+    () => sessionStorage.getItem("users_roleFilter") || "ALL"
+  );
+  const [sortOrder, setSortOrder] = useState(
+    () => sessionStorage.getItem("users_sortOrder") || "DEFAULT"
+  );
+  
+  // Client-side Pagination State
+  const [currentPage, setCurrentPage] = useState(
+    () => Number(sessionStorage.getItem("users_currentPage")) || 0
+  );
+  const itemsPerPage = 8;
+
+  // Persist filter states in sessionStorage
   useEffect(() => {
-    loadRoles();
-  }, []);
+    sessionStorage.setItem("users_activeTab", activeTab);
+    sessionStorage.setItem("users_searchQuery", searchQuery);
+    sessionStorage.setItem("users_roleFilter", roleFilter);
+    sessionStorage.setItem("users_sortOrder", sortOrder);
+    sessionStorage.setItem("users_currentPage", currentPage.toString());
+  }, [activeTab, searchQuery, roleFilter, sortOrder, currentPage]);
 
   useEffect(() => {
+    loadRoles();
     loadUsers();
-  }, [page]);
+  }, []);
 
   const loadRoles = async () => {
     try {
@@ -66,9 +91,9 @@ function UsersPage() {
     setPageError("");
 
     try {
-      const data = await getUsers(page);
-      setUsers(data.content);
-      setTotalPages(data.totalPages);
+      // Llamamos sin pasar la página para obtener la lista de todos los usuarios
+      const data = await getUsers();
+      setUsers(Array.isArray(data) ? data : data.content || []);
     } catch (err) {
       console.error(err);
       setPageError("No se pudo cargar la lista de usuarios");
@@ -97,6 +122,7 @@ function UsersPage() {
       email: user.email,
       password: "",
       roleId: user.roleId,
+      phone: user.phone || "",
     });
     setFormError("");
     setShowForm(true);
@@ -166,7 +192,6 @@ function UsersPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    // Validaciones frontend
     if (!form.roleId) {
       setFormError("Debes seleccionar un rol");
       return;
@@ -184,11 +209,15 @@ function UsersPage() {
     setFormError("");
 
     try {
+      const selectedRole = roles.find((r) => String(r.id) === String(form.roleId));
+      const isRepartidor = selectedRole?.name?.toUpperCase() === "REPARTIDOR";
+
       const payload = {
         firstName: form.firstName,
         lastName: form.lastName,
         email: form.email,
         roleId: Number(form.roleId),
+        phone: isRepartidor ? form.phone : "",
       };
 
       if (form.password) {
@@ -197,6 +226,18 @@ function UsersPage() {
 
       if (selectedUser) {
         await updateUser(selectedUser.id, payload);
+        const loggedUser = JSON.parse(localStorage.getItem("user"));
+        if (loggedUser && (Number(loggedUser.id) === Number(selectedUser.id) || loggedUser.email === selectedUser.email)) {
+          const updatedUser = {
+            ...loggedUser,
+            firstName: payload.firstName,
+            lastName: payload.lastName,
+            email: payload.email,
+          };
+          localStorage.setItem("user", JSON.stringify(updatedUser));
+          window.location.reload();
+          return;
+        }
       } else {
         await createUser(payload);
       }
@@ -215,6 +256,72 @@ function UsersPage() {
     }
   };
 
+  // Filtrado y ordenamiento de usuarios del lado del cliente
+  const filteredUsers = useMemo(() => {
+    let result = [...users];
+
+    // 1. Separar por pestaña (Trabajadores vs. Clientes)
+    if (activeTab === "clientes") {
+      result = result.filter(u => u.roleName === "CLIENTE" || u.role === "CLIENTE");
+    } else {
+      result = result.filter(u => u.roleName !== "CLIENTE" && u.role !== "CLIENTE");
+
+      // 2. Filtro por Rol específico (solo para trabajadores)
+      if (roleFilter !== "ALL") {
+        result = result.filter(u => u.roleName === roleFilter || u.role === roleFilter);
+      }
+    }
+
+    // 3. Barra de búsqueda (Nombre, apellido, correo, ID)
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(u =>
+        `${u.firstName} ${u.lastName}`.toLowerCase().includes(query) ||
+        u.email?.toLowerCase().includes(query) ||
+        u.id.toString().includes(query)
+      );
+    }
+
+    // 4. Ordenamiento
+    if (sortOrder === "A-Z") {
+      result.sort((a, b) => a.firstName.localeCompare(b.firstName));
+    } else if (sortOrder === "Z-A") {
+      result.sort((a, b) => b.firstName.localeCompare(a.firstName));
+    }
+
+    return result;
+  }, [users, activeTab, searchQuery, roleFilter, sortOrder]);
+
+  // Paginación del lado del cliente
+  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage) || 1;
+  
+  const paginatedUsers = useMemo(() => {
+    const start = currentPage * itemsPerPage;
+    return filteredUsers.slice(start, start + itemsPerPage);
+  }, [filteredUsers, currentPage]);
+
+  // Reiniciar página al cambiar filtros
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    setRoleFilter("ALL");
+    setCurrentPage(0);
+  };
+
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+    setCurrentPage(0);
+  };
+
+  const handleRoleFilterChange = (e) => {
+    setRoleFilter(e.target.value);
+    setCurrentPage(0);
+  };
+
+  const handleSortChange = (e) => {
+    setSortOrder(e.target.value);
+    setCurrentPage(0);
+  };
+
   return (
     <div className="space-y-8">
       <motion.div
@@ -224,29 +331,94 @@ function UsersPage() {
       >
         <PageHeader
           title="Usuarios"
-          description="Gestiona la creación, edición y estado de los usuarios"
+          description="Gestiona la creación, edición y estado de los usuarios del sistema."
         />
       </motion.div>
 
+      {/* Tabs Clientes vs Trabajadores */}
+      <div className="flex border-b border-slate-100 pb-px">
+        <button
+          onClick={() => handleTabChange("trabajadores")}
+          className={`flex items-center gap-2 px-6 py-3.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            activeTab === "trabajadores"
+              ? "border-slate-900 text-slate-900"
+              : "border-transparent text-slate-400 hover:text-slate-600"
+          }`}
+        >
+          <Briefcase size={16} />
+          Trabajadores
+        </button>
+        <button
+          onClick={() => handleTabChange("clientes")}
+          className={`flex items-center gap-2 px-6 py-3.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+            activeTab === "clientes"
+              ? "border-slate-900 text-slate-900"
+              : "border-transparent text-slate-400 hover:text-slate-600"
+          }`}
+        >
+          <Users size={16} />
+          Clientes
+        </button>
+      </div>
+
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        {/* Filters and Search Bar */}
+        <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 flex-1">
+            {/* Search Input */}
+            <div className="relative min-w-[240px] flex-1">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Search size={16} />
+              </span>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Buscar por nombre, correo o ID..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900"
+              />
+            </div>
+
+            {/* Role Filter (Only for Trabajadores) */}
+            {activeTab === "trabajadores" && (
+              <select
+                value={roleFilter}
+                onChange={handleRoleFilterChange}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+              >
+                <option value="ALL">Todos los Roles</option>
+                {roles
+                  .filter(r => r.name !== "CLIENTE")
+                  .map(role => (
+                    <option key={role.id} value={role.name}>
+                      {role.name}
+                    </option>
+                  ))
+                }
+              </select>
+            )}
+
+            {/* Sort Order */}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">
+                <ArrowUpDown size={15} />
+              </span>
+              <select
+                value={sortOrder}
+                onChange={handleSortChange}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+              >
+                <option value="DEFAULT">Sin ordenar (Por defecto)</option>
+                <option value="A-Z">Nombre (A - Z)</option>
+                <option value="Z-A">Nombre (Z - A)</option>
+              </select>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={handleCreate}
-            className="
-              inline-flex
-              items-center
-              gap-2
-              rounded-2xl
-              bg-slate-900
-              px-5
-              py-3
-              text-white
-              font-semibold
-              shadow-lg
-              hover:bg-slate-800
-              transition
-            "
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-md hover:bg-slate-800 transition cursor-pointer"
           >
             <Plus size={18} />
             Nuevo usuario
@@ -260,17 +432,21 @@ function UsersPage() {
         )}
 
         <UsersTable
-          users={users}
+          users={paginatedUsers}
           loading={loading}
           onEdit={handleEdit}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
+          startIndex={currentPage * itemsPerPage}
         />
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-        />
+        
+        {totalPages > 1 && (
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        )}
       </div>
 
       {showForm && (

@@ -3,18 +3,13 @@ package com.perunec.backend.dto;
 public class UserResponseDto {
 
     private Long id;
-
     private String firstName;
-
     private String lastName;
-
     private String email;
-
     private Long roleId;
-
     private String role;
-
     private Boolean active;
+    private String phone;
 
     public UserResponseDto(
             Long id,
@@ -23,7 +18,8 @@ public class UserResponseDto {
             String email,
             Long roleId,
             String role,
-            Boolean active
+            Boolean active,
+            String phone
     ) {
         this.id = id;
         this.firstName = firstName;
@@ -32,6 +28,7 @@ public class UserResponseDto {
         this.roleId = roleId;
         this.role = role;
         this.active = active;
+        this.phone = phone;
     }
 
     public Long getId() {
@@ -60,5 +57,9 @@ public class UserResponseDto {
 
     public Boolean getActive() {
         return active;
+    }
+
+    public String getPhone() {
+        return phone;
     }
 }

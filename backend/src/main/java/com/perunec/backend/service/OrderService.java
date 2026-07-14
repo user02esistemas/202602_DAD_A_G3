@@ -17,6 +17,8 @@ import com.perunec.backend.repository.ProductRepository;
 import com.perunec.backend.repository.SaleRepository;
 import com.perunec.backend.repository.ShipmentEventRepository;
 import com.perunec.backend.repository.UserRepository;
+import com.perunec.backend.repository.ProductImageRepository;
+import com.perunec.backend.entity.ProductImage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,7 @@ public class OrderService {
     private final ShipmentEventRepository eventRepository;
     private final ProductService productService;
     private final NotificationService notificationService;
+    private final ProductImageRepository productImageRepository;
 
     public OrderService(
             SaleRepository saleRepository,
@@ -44,7 +47,8 @@ public class OrderService {
             CartRepository cartRepository,
             ShipmentEventRepository eventRepository,
             ProductService productService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            ProductImageRepository productImageRepository
     ) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
@@ -53,6 +57,7 @@ public class OrderService {
         this.eventRepository = eventRepository;
         this.productService = productService;
         this.notificationService = notificationService;
+        this.productImageRepository = productImageRepository;
     }
 
     public OrderResponseDto checkout(String email, CheckoutRequestDto dto) {
@@ -134,7 +139,7 @@ public class OrderService {
     }
 
     public List<OrderResponseDto> getAllOrders() {
-        return saleRepository.findAll()
+        return saleRepository.findAllByOrderBySaleDateDesc()
                 .stream()
                 .filter(sale -> sale.getShippingAddress() != null)
                 .map(this::toResponse)
@@ -192,13 +197,23 @@ public class OrderService {
 
     private OrderResponseDto toResponse(Sale sale) {
         List<SaleItemResponseDto> items = sale.getItems().stream()
-                .map(item -> new SaleItemResponseDto(
-                        item.getProduct().getId(),
-                        item.getProductName(),
-                        item.getQuantity(),
-                        item.getUnitPrice(),
-                        item.getAmount()
-                ))
+                .map(item -> {
+                    Product prod = item.getProduct();
+                    String imgUrl = productImageRepository.findByProductIdAndIsPrimaryTrue(prod.getId())
+                            .map(ProductImage::getImageUrl)
+                            .orElse(null);
+                    return new SaleItemResponseDto(
+                            prod.getId(),
+                            item.getProductName(),
+                            item.getQuantity(),
+                            item.getUnitPrice(),
+                            item.getAmount(),
+                            prod.getSku(),
+                            prod.getBrand() != null ? prod.getBrand().getName() : "Sin marca",
+                            imgUrl,
+                            prod.getDescription()
+                    );
+                })
                 .toList();
 
         List<ShipmentEventResponseDto> events = eventRepository.findBySaleIdOrderByCreatedAtAsc(sale.getId())
@@ -210,8 +225,21 @@ public class OrderService {
                 ))
                 .toList();
 
+        String clientName = sale.getClientName();
+        String clientDocument = sale.getClientDocument();
+        String clientEmail = sale.getClientEmail();
+        String clientPhone = null;
+
+        if (sale.getUser() != null) {
+            clientName = sale.getUser().getFirstName() + " " + sale.getUser().getLastName();
+            clientDocument = sale.getUser().getDni();
+            clientEmail = sale.getUser().getEmail();
+            clientPhone = sale.getUser().getPhone();
+        }
+
         return new OrderResponseDto(
                 sale.getId(),
+                sale.getReceiptCode(),
                 sale.getTotalAmount(),
                 sale.getPaymentMethod(),
                 sale.getStatus(),
@@ -221,7 +249,11 @@ public class OrderService {
                 sale.getSaleDate(),
                 sale.getEstimatedDelivery(),
                 items,
-                events
+                events,
+                clientName,
+                clientDocument,
+                clientEmail,
+                clientPhone
         );
     }
 }

@@ -14,6 +14,8 @@ public class CartResponseItemDto {
     private Integer quantity;
     private BigDecimal amount;
     private List<String> badges;
+    private Boolean freeShipping;
+    private BigDecimal shippingCost;
 
     public CartResponseItemDto(
             Long productId,
@@ -24,7 +26,9 @@ public class CartResponseItemDto {
             Integer stock,
             Integer quantity,
             BigDecimal amount,
-            List<String> badges
+            List<String> badges,
+            Boolean freeShipping,
+            BigDecimal shippingCost
     ) {
         this.productId = productId;
         this.name = name;
@@ -35,6 +39,8 @@ public class CartResponseItemDto {
         this.quantity = quantity;
         this.amount = amount;
         this.badges = badges;
+        this.freeShipping = freeShipping;
+        this.shippingCost = shippingCost;
     }
 
     public Long getProductId() {
@@ -71,5 +77,13 @@ public class CartResponseItemDto {
 
     public List<String> getBadges() {
         return badges;
+    }
+
+    public Boolean getFreeShipping() {
+        return freeShipping;
+    }
+
+    public BigDecimal getShippingCost() {
+        return shippingCost;
     }
 }

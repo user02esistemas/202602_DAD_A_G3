@@ -7,6 +7,7 @@ import java.util.List;
 public class OrderResponseDto {
 
     private Long id;
+    private String receiptCode;
     private BigDecimal totalAmount;
     private String paymentMethod;
     private String status;
@@ -17,9 +18,16 @@ public class OrderResponseDto {
     private LocalDateTime estimatedDelivery;
     private List<SaleItemResponseDto> items;
     private List<ShipmentEventResponseDto> events;
+    
+    // Client details
+    private String clientName;
+    private String clientDocument;
+    private String clientEmail;
+    private String clientPhone;
 
     public OrderResponseDto(
             Long id,
+            String receiptCode,
             BigDecimal totalAmount,
             String paymentMethod,
             String status,
@@ -29,9 +37,14 @@ public class OrderResponseDto {
             LocalDateTime saleDate,
             LocalDateTime estimatedDelivery,
             List<SaleItemResponseDto> items,
-            List<ShipmentEventResponseDto> events
+            List<ShipmentEventResponseDto> events,
+            String clientName,
+            String clientDocument,
+            String clientEmail,
+            String clientPhone
     ) {
         this.id = id;
+        this.receiptCode = receiptCode;
         this.totalAmount = totalAmount;
         this.paymentMethod = paymentMethod;
         this.status = status;
@@ -42,10 +55,18 @@ public class OrderResponseDto {
         this.estimatedDelivery = estimatedDelivery;
         this.items = items;
         this.events = events;
+        this.clientName = clientName;
+        this.clientDocument = clientDocument;
+        this.clientEmail = clientEmail;
+        this.clientPhone = clientPhone;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public String getReceiptCode() {
+        return receiptCode;
     }
 
     public BigDecimal getTotalAmount() {
@@ -86,5 +107,21 @@ public class OrderResponseDto {
 
     public List<ShipmentEventResponseDto> getEvents() {
         return events;
+    }
+
+    public String getClientName() {
+        return clientName;
+    }
+
+    public String getClientDocument() {
+        return clientDocument;
+    }
+
+    public String getClientEmail() {
+        return clientEmail;
+    }
+
+    public String getClientPhone() {
+        return clientPhone;
     }
 }

@@ -11,6 +11,9 @@ function UserFormModal({
   onClose,
   onSubmit,
 }) {
+  const selectedRole = roles.find((r) => String(r.id) === String(form.roleId));
+  const isRepartidor = selectedRole?.name?.toUpperCase() === "REPARTIDOR";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
       <motion.div
@@ -116,6 +119,20 @@ function UserFormModal({
                 ))}
               </select>
             </div>
+
+            {isRepartidor && (
+              <div className="space-y-2 md:col-span-2">
+                <label className="text-sm font-semibold text-slate-700">Celular del Repartidor</label>
+                <input
+                  name="phone"
+                  value={form.phone || ""}
+                  onChange={onChange}
+                  placeholder="Ej: 999888777"
+                  className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                  required
+                />
+              </div>
+            )}
 
             <div className="md:col-span-2 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
               <p className="text-sm text-slate-500">

@@ -54,6 +54,24 @@ public class Sale {
     @Column(name = "estimated_delivery")
     private LocalDateTime estimatedDelivery;
 
+    @Column(name = "client_document_type", length = 10)
+    private String clientDocumentType;
+
+    @Column(name = "client_document", length = 20)
+    private String clientDocument;
+
+    @Column(name = "client_name", length = 150)
+    private String clientName;
+
+    @Column(name = "client_email", length = 150)
+    private String clientEmail;
+
+    @Column(name = "document_type", length = 20)
+    private String documentType = "BOLETA";
+
+    @Column(name = "receipt_code", length = 100, unique = true)
+    private String receiptCode;
+
     @OneToMany(
             mappedBy = "sale",
             cascade = CascadeType.ALL,
@@ -69,6 +87,9 @@ public class Sale {
     protected void onCreate() {
         if (saleDate == null) {
             saleDate = LocalDateTime.now();
+        }
+        if (receiptCode == null || receiptCode.isBlank()) {
+            receiptCode = "PN-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         }
     }
 
@@ -148,11 +169,59 @@ public class Sale {
         this.estimatedDelivery = estimatedDelivery;
     }
 
+    public String getClientDocumentType() {
+        return clientDocumentType;
+    }
+
+    public void setClientDocumentType(String clientDocumentType) {
+        this.clientDocumentType = clientDocumentType;
+    }
+
+    public String getClientDocument() {
+        return clientDocument;
+    }
+
+    public void setClientDocument(String clientDocument) {
+        this.clientDocument = clientDocument;
+    }
+
+    public String getClientName() {
+        return clientName;
+    }
+
+    public void setClientName(String clientName) {
+        this.clientName = clientName;
+    }
+
+    public String getClientEmail() {
+        return clientEmail;
+    }
+
+    public void setClientEmail(String clientEmail) {
+        this.clientEmail = clientEmail;
+    }
+
+    public String getDocumentType() {
+        return documentType;
+    }
+
+    public void setDocumentType(String documentType) {
+        this.documentType = documentType;
+    }
+
     public List<SaleItem> getItems() {
         return items;
     }
 
     public void setItems(List<SaleItem> items) {
         this.items = items;
+    }
+
+    public String getReceiptCode() {
+        return receiptCode;
+    }
+
+    public void setReceiptCode(String receiptCode) {
+        this.receiptCode = receiptCode;
     }
 }
