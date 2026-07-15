@@ -33,6 +33,8 @@ public class UserUpdateRequestDto {
 
     private String phone;
 
+    private String dni;
+
     public UserUpdateRequestDto() {}
 
     public String getFirstName() {
@@ -91,5 +93,13 @@ public class UserUpdateRequestDto {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getDni() {
+        return dni;
+    }
+
+    public void setDni(String dni) {
+        this.dni = dni;
     }
 }

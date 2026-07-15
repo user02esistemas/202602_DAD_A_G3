@@ -6,7 +6,7 @@ import { Layout } from "../components/Layout";
 import { Orders } from "../components/Orders";
 
 export function AccountPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
@@ -126,6 +126,24 @@ export function AccountPage() {
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
     setSaveMessage("");
+    
+    if (!/^[A-Za-zñÑáéíóúÁÉÍÓÚüÜ\s]+$/.test(editForm.firstName.trim())) {
+      setSaveMessage("El nombre solo debe contener letras.");
+      return;
+    }
+    if (!/^[A-Za-zñÑáéíóúÁÉÍÓÚüÜ\s]+$/.test(editForm.lastName.trim())) {
+      setSaveMessage("El apellido solo debe contener letras.");
+      return;
+    }
+    if (!/^9\d{8}$/.test(editForm.phone)) {
+      setSaveMessage("El celular de contacto debe tener 9 dígitos y comenzar con 9.");
+      return;
+    }
+    if (!/^\d{8}$/.test(editForm.dni)) {
+      setSaveMessage("El DNI debe tener exactamente 8 dígitos.");
+      return;
+    }
+
     try {
       // roleId client is 4
       const response = await api.put(`/users/${user.id}`, {
@@ -136,16 +154,14 @@ export function AccountPage() {
         dni: editForm.dni,
         roleId: 4
       });
-      // update state and localStorage
-      const updatedUser = {
-        ...user,
+      // update global user state reactively
+      updateUser({
         firstName: response.data.firstName,
         lastName: response.data.lastName,
         email: response.data.email,
         phone: editForm.phone,
         dni: editForm.dni
-      };
-      localStorage.setItem("perunec_store_user", JSON.stringify(updatedUser));
+      });
       setSaveMessage("Cambios guardados con éxito.");
       setTimeout(() => setSaveMessage(""), 4000);
     } catch (err) {
@@ -167,17 +183,36 @@ export function AccountPage() {
           ) : (
             <form className="profile-form" onSubmit={handleProfileUpdate}>
               <h1>Mi Perfil</h1>
-              {saveMessage && <div className="alert" style={{ marginBottom: "12px", background: "#f0fdf4", color: "#166534", borderColor: "#bbf7d0" }}>{saveMessage}</div>}
               <label style={{ fontSize: "14px", fontWeight: "bold" }}>Nombres</label>
-              <input value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required />
+              <input 
+                value={editForm.firstName} 
+                onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value.replace(/[^A-Za-zñÑáéíóúÁÉÍÓÚüÜ\s]/g, "") })} 
+                required 
+              />
               <label style={{ fontSize: "14px", fontWeight: "bold" }}>Apellidos</label>
-              <input value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required />
+              <input 
+                value={editForm.lastName} 
+                onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value.replace(/[^A-Za-zñÑáéíóúÁÉÍÓÚüÜ\s]/g, "") })} 
+                required 
+              />
               <label style={{ fontSize: "14px", fontWeight: "bold" }}>Correo Electrónico</label>
               <input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} required />
-              <label style={{ fontSize: "14px", fontWeight: "bold" }}>Teléfono</label>
-              <input value={editForm.phone} placeholder="Ej: 999888777" onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+              <label style={{ fontSize: "14px", fontWeight: "bold" }}>Teléfono Celular</label>
+              <input 
+                maxLength="9"
+                value={editForm.phone} 
+                placeholder="Ej: 999888777" 
+                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value.replace(/\D/g, "").slice(0, 9) })} 
+                required
+              />
               <label style={{ fontSize: "14px", fontWeight: "bold" }}>DNI</label>
-              <input value={editForm.dni} placeholder="Ej: 77766655" maxLength="8" onChange={(e) => setEditForm({ ...editForm, dni: e.target.value.replace(/\D/g, "").slice(0, 8) })} />
+              <input 
+                value={editForm.dni} 
+                placeholder="Ej: 77766655" 
+                maxLength="8" 
+                onChange={(e) => setEditForm({ ...editForm, dni: e.target.value.replace(/\D/g, "").slice(0, 8) })} 
+                required
+              />
               <button className="primary" type="submit" style={{ marginTop: "14px", width: "100%" }}>Guardar Cambios</button>
 
               <h2 style={{ marginTop: "30px", borderTop: "1px solid #e2e8f0", paddingTop: "20px", fontSize: "20px", fontWeight: "bold" }}>Método de Pago Guardado</h2>
@@ -221,7 +256,6 @@ export function AccountPage() {
                       value={expiryMonth} 
                       onChange={(e) => setExpiryMonth(e.target.value)}
                       style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
-                      required
                     >
                       <option value="">Mes</option>
                       {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map(m => (
@@ -232,7 +266,6 @@ export function AccountPage() {
                       value={expiryYear} 
                       onChange={(e) => setExpiryYear(e.target.value)}
                       style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
-                      required
                     >
                       <option value="">Año</option>
                       {Array.from({ length: 15 }, (_, i) => String(26 + i)).map(y => (
@@ -279,6 +312,12 @@ export function AccountPage() {
           )}
         </section>
       </div>
+      {saveMessage && (
+        <div className={`toast-notification ${saveMessage.includes("éxito") ? "success" : "error"}`}>
+          <span>{saveMessage}</span>
+          <button type="button" className="toast-notification-close" onClick={() => setSaveMessage("")}>×</button>
+        </div>
+      )}
     </Layout>
   );
 }

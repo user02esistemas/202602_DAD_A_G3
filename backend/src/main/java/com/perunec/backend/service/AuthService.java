@@ -140,22 +140,11 @@ public class AuthService {
                 user.setFirstName(firstName);
                 user.setLastName(lastName);
                 user.setEmail(email.toLowerCase());
-                user.setPhone("999999999");
+                user.setPhone(null);
                 user.setActive(true);
                 user.setRole(clientRole);
                 user.setPasswordHash(passwordEncoder.encode("GooglePassword123"));
-
-                String sub = (String) payload.get("sub");
-                String dni = sub.replaceAll("\\D", "");
-                if (dni.length() > 8) {
-                    dni = dni.substring(0, 8);
-                } else {
-                    dni = String.format("%08d", new java.util.Random().nextInt(100000000));
-                }
-                while (userRepository.existsByDni(dni)) {
-                    dni = String.format("%08d", new java.util.Random().nextInt(100000000));
-                }
-                user.setDni(dni);
+                user.setDni(null);
 
                 user = userRepository.save(user);
             }

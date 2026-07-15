@@ -57,7 +57,8 @@ public class UserService {
                                 user.getRole().getId(),
                                 user.getRole().getName(),
                                 user.getActive(),
-                                user.getPhone()
+                                user.getPhone(),
+                                user.getDni()
                         )
                 );
     }
@@ -73,7 +74,8 @@ public class UserService {
                         user.getRole().getId(),
                         user.getRole().getName(),
                         user.getActive(),
-                        user.getPhone()
+                        user.getPhone(),
+                        user.getDni()
                 ))
                 .toList();
     }
@@ -139,7 +141,8 @@ public class UserService {
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
                 savedUser.getActive(),
-                savedUser.getPhone()
+                savedUser.getPhone(),
+                savedUser.getDni()
         );
     }
 
@@ -163,6 +166,16 @@ public class UserService {
                             "El correo ya existe"
                     );
                 });
+
+        if (dto.getDni() != null && !dto.getDni().trim().isEmpty()) {
+            userRepository.findByDni(dto.getDni().trim())
+                    .filter(existing -> !existing.getId().equals(id))
+                    .ifPresent(existing -> {
+                        throw new RuntimeException(
+                                "El DNI ya está registrado por otro usuario"
+                        );
+                    });
+        }
 
         Role role =
                 roleRepository.findById(
@@ -197,6 +210,7 @@ public class UserService {
         user.setRole(role);
 
         user.setPhone(dto.getPhone());
+        user.setDni(dto.getDni());
 
         User savedUser =
                 userRepository.save(user);
@@ -209,7 +223,8 @@ public class UserService {
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
                 savedUser.getActive(),
-                savedUser.getPhone()
+                savedUser.getPhone(),
+                savedUser.getDni()
         );
     }
 
@@ -238,7 +253,8 @@ public class UserService {
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
                 savedUser.getActive(),
-                savedUser.getPhone()
+                savedUser.getPhone(),
+                savedUser.getDni()
         );
     }
 
@@ -267,7 +283,8 @@ public class UserService {
                 savedUser.getRole().getId(),
                 savedUser.getRole().getName(),
                 savedUser.getActive(),
-                savedUser.getPhone()
+                savedUser.getPhone(),
+                savedUser.getDni()
         );
     }
 
@@ -284,7 +301,8 @@ public class UserService {
                                 user.getRole().getId(),
                                 user.getRole().getName(),
                                 user.getActive(),
-                                user.getPhone()
+                                user.getPhone(),
+                                user.getDni()
                         )
                 )
                 .toList();

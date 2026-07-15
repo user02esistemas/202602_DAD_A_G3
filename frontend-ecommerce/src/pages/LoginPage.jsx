@@ -25,6 +25,7 @@ export function LoginPage({ mode = "login" }) {
   const canRegister =
     (form.fullName || "").trim().length > 2 &&
     /^\d{8}$/.test(form.dni || "") &&
+    /^9\d{8}$/.test(form.phone || "") &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email || "") &&
     (form.password || "").length >= 6 &&
     form.password === form.confirmPassword;
@@ -89,8 +90,19 @@ export function LoginPage({ mode = "login" }) {
           )}
           {isRegister ? (
             <>
-              <input placeholder="Nombre Completo" onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
-              <input placeholder="Celular de Contacto" onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+              <input
+                placeholder="Nombre Completo"
+                value={form.fullName || ""}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value.replace(/[^A-Za-zñÑáéíóúÁÉÍÓÚüÜ\s]/g, "") })}
+                required
+              />
+              <input
+                maxLength="9"
+                placeholder="Celular de Contacto (9 dígitos)"
+                value={form.phone || ""}
+                onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "").slice(0, 9) })}
+                required
+              />
               <input
                 maxLength="8"
                 placeholder="Documento de Identidad (DNI)"

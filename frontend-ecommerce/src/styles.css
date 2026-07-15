@@ -362,3 +362,72 @@ main { min-height: calc(100vh - 76px); }
 .payment-card-expiry {
   text-align: right;
 }
+
+/* Floating Toast Notifications */
+.toast-notification {
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 9999 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  padding: 12px 18px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+  border: 1px solid #e5e7eb !important;
+  animation: slideInToast 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  max-width: 400px !important;
+  width: max-content !important;
+  height: auto !important;
+  min-height: unset !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  box-sizing: border-box !important;
+}
+
+.toast-notification.success {
+  border-left: 6px solid #10b981;
+}
+
+.toast-notification.error {
+  border-left: 6px solid #ef4444;
+}
+
+.toast-notification-close {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0;
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.toast-notification-close:hover {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+@keyframes slideInToast {
+  from {
+    transform: translateY(100px) scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+

@@ -10,6 +10,7 @@ public class UserResponseDto {
     private String role;
     private Boolean active;
     private String phone;
+    private String dni;
 
     public UserResponseDto(
             Long id,
@@ -19,7 +20,8 @@ public class UserResponseDto {
             Long roleId,
             String role,
             Boolean active,
-            String phone
+            String phone,
+            String dni
     ) {
         this.id = id;
         this.firstName = firstName;
@@ -29,6 +31,7 @@ public class UserResponseDto {
         this.role = role;
         this.active = active;
         this.phone = phone;
+        this.dni = dni;
     }
 
     public Long getId() {
@@ -61,5 +64,9 @@ public class UserResponseDto {
 
     public String getPhone() {
         return phone;
+    }
+
+    public String getDni() {
+        return dni;
     }
 }
