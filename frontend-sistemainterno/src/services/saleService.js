@@ -10,13 +10,23 @@ export const getSales = async () => {
   return response.data;
 };
 
+export const getSaleByCode = async (receiptCode) => {
+  const response = await api.get(`/sales/code/${encodeURIComponent(receiptCode.trim())}`);
+  return response.data;
+};
+
 export const sendReceiptEmail = async (saleId, email) => {
   const response = await api.post(`/sales/${saleId}/send-email`, { email });
   return response.data;
 };
 
-export const createClaim = async (saleId, reason, productSku) => {
-  const response = await api.post("/claims", { saleId, reason, productSku });
+export const createClaim = async (saleId, reason, productSku, serialNumber = null) => {
+  const response = await api.post("/claims", {
+    saleId,
+    reason,
+    productSku,
+    ...(serialNumber ? { serialNumber } : {}),
+  });
   return response.data;
 };
 
@@ -25,7 +35,11 @@ export const getClaims = async () => {
   return response.data;
 };
 
-export const updateClaimStatus = async (claimId, status) => {
-  const response = await api.put(`/claims/${claimId}/status`, { status });
+export const updateClaimStatus = async (claimId, status, resolution = null, unitAction = null) => {
+  const response = await api.put(`/claims/${claimId}/status`, {
+    status,
+    resolution,
+    unitAction,
+  });
   return response.data;
 };

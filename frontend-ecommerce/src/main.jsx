@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { AuthProvider } from "./context/AuthContext";
+import { MobileLoginPage } from "./pages/MobileLoginPage";
 import { CartProvider } from "./context/CartContext";
 import { HomePage } from "./pages/HomePage";
 import { CatalogPage } from "./pages/CatalogPage";
@@ -26,6 +27,7 @@ function App() {
             <Route path="/producto/:id" element={<ProductDetailPage />} />
             <Route path="/carrito" element={<CartPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/login/mobile" element={<MobileLoginPage />} />
             <Route path="/registro" element={<LoginPage mode="register" />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/mi-cuenta" element={<AccountPage />} />

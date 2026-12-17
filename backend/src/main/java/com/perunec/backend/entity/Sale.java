@@ -48,6 +48,30 @@ public class Sale {
     @Column(name = "shipping_address", length = 200)
     private String shippingAddress;
 
+    @Column(name = "shipping_latitude")
+    private Double shippingLatitude;
+
+    @Column(name = "shipping_longitude")
+    private Double shippingLongitude;
+
+    @Column(name = "demo_card_id", length = 20)
+    private String demoCardId;
+
+    @Column(name = "demo_card_last_four", length = 4)
+    private String demoCardLastFour;
+
+    public String getDemoCardLastFour() { return demoCardLastFour; }
+    public void setDemoCardLastFour(String value) { demoCardLastFour = value; }
+
+    public Double getShippingLatitude() { return shippingLatitude; }
+    public void setShippingLatitude(Double value) { shippingLatitude = value; }
+    public Double getShippingLongitude() { return shippingLongitude; }
+    public void setShippingLongitude(Double value) { shippingLongitude = value; }
+    public String getDemoCardId() { return demoCardId; }
+    public void setDemoCardId(String value) { demoCardId = value; }
+
+
+
     @Column(name = "shipping_cost", nullable = false, precision = 10, scale = 2)
     private BigDecimal shippingCost = BigDecimal.ZERO;
 

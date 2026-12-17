@@ -16,11 +16,13 @@ import com.perunec.backend.entity.Brand;
 import com.perunec.backend.entity.Category;
 import com.perunec.backend.entity.Product;
 import com.perunec.backend.entity.ProductImage;
+import com.perunec.backend.entity.ProductUnit;
 import com.perunec.backend.entity.Supplier;
 import com.perunec.backend.repository.BrandRepository;
 import com.perunec.backend.repository.CategoryRepository;
 import com.perunec.backend.repository.ProductImageRepository;
 import com.perunec.backend.repository.ProductRepository;
+import com.perunec.backend.repository.ProductUnitRepository;
 import com.perunec.backend.repository.SupplierRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +35,7 @@ public class ProductService {
 
 	private final ProductRepository productRepository;
 	private final ProductImageRepository productImageRepository;
+	private final ProductUnitRepository productUnitRepository;
 	private final CategoryRepository categoryRepository;
 	private final BrandRepository brandRepository;
 	private final SupplierRepository supplierRepository;
@@ -42,6 +45,7 @@ public class ProductService {
 	public ProductService(
 			ProductRepository productRepository,
 			ProductImageRepository productImageRepository,
+			ProductUnitRepository productUnitRepository,
 			CategoryRepository categoryRepository,
 			BrandRepository brandRepository,
 			SupplierRepository supplierRepository,
@@ -49,6 +53,7 @@ public class ProductService {
 			SimpMessagingTemplate messagingTemplate) {
 		this.productRepository = productRepository;
 		this.productImageRepository = productImageRepository;
+		this.productUnitRepository = productUnitRepository;
 		this.categoryRepository = categoryRepository;
 		this.brandRepository = brandRepository;
 		this.supplierRepository = supplierRepository;
@@ -164,8 +169,28 @@ public class ProductService {
                 product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
                 java.math.BigDecimal sc = dto.getShippingCost() != null ? dto.getShippingCost() : java.math.BigDecimal.ZERO;
                 product.setShippingCost(Boolean.TRUE.equals(dto.getFreeShipping()) ? java.math.BigDecimal.ZERO : sc);
+                product.setRequiresSerial(dto.getRequiresSerial() != null ? dto.getRequiresSerial() : true);
 
                 Product savedProduct = productRepository.save(product);
+
+                if (dto.getInitialSerialNumbers() != null && !dto.getInitialSerialNumbers().isEmpty()) {
+                        List<String> cleanedSerials = ProductUnitService.validateUniqueBatch(dto.getInitialSerialNumbers());
+                        if (savedProduct.getStock() != null && cleanedSerials.size() > savedProduct.getStock()) {
+                                throw new IllegalArgumentException(
+                                                "Las series iniciales (" + cleanedSerials.size() + ") no pueden superar al stock inicial (" + savedProduct.getStock() + ").");
+                        }
+                        for (String sn : cleanedSerials) {
+                                productUnitRepository.findBySerialNumberIgnoreCase(sn).ifPresent(existing -> {
+                                        throw new IllegalArgumentException("El número de serie " + sn + " ya está registrado.");
+                                });
+                                ProductUnit unit = new ProductUnit();
+                                unit.setProduct(savedProduct);
+                                unit.setSerialNumber(sn);
+                                unit.setStatus("DISPONIBLE");
+                                unit.setNotes("Registro inicial al crear producto");
+                                productUnitRepository.save(unit);
+                        }
+                }
 
                 if (image != null
                                 && !image.isEmpty()) {
@@ -264,6 +289,7 @@ public class ProductService {
                 product.setFreeShipping(dto.getFreeShipping() != null ? dto.getFreeShipping() : false);
                 java.math.BigDecimal sc2 = dto.getShippingCost() != null ? dto.getShippingCost() : java.math.BigDecimal.ZERO;
                 product.setShippingCost(Boolean.TRUE.equals(dto.getFreeShipping()) ? java.math.BigDecimal.ZERO : sc2);
+                product.setRequiresSerial(dto.getRequiresSerial() != null ? dto.getRequiresSerial() : true);
 
                 Product savedProduct = productRepository.save(product);
 
@@ -428,12 +454,7 @@ public class ProductService {
 
 				List<String> badges = buildBadges(product);
 				java.math.BigDecimal regularPrice = product.getSalePrice();
-				java.math.BigDecimal salePrice = product.getSalePrice();
-				if (product.getDiscountPercent() != null && product.getDiscountPercent() > 0 && product.getDiscountPercent() < 100) {
-					salePrice = product.getSalePrice()
-						.multiply(java.math.BigDecimal.valueOf(100 - product.getDiscountPercent()))
-						.divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
-				}
+				java.math.BigDecimal salePrice = product.getEffectiveSalePrice();
 
                 return new ProductResponseDto(
                                 product.getId(),
@@ -460,6 +481,7 @@ public class ProductService {
 								product.getDiscountPercent() != null ? product.getDiscountPercent() : 0,
 								product.getFreeShipping() != null ? product.getFreeShipping() : false,
 								product.getShippingCost() != null ? product.getShippingCost() : java.math.BigDecimal.ZERO,
+								Boolean.TRUE.equals(product.getRequiresSerial()),
 								imageDtos);
         }
 

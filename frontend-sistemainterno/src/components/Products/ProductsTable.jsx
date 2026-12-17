@@ -1,10 +1,12 @@
-import { Eye } from "lucide-react";
+import { CheckCircle2, Eye, Power } from "lucide-react";
 import { getImageUrl } from "@/utils/imageUrl";
 
 function ProductsTable({
   products,
   loading,
   onViewDetails,
+  onActivate,
+  onDeactivate,
 }) {
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -135,9 +137,57 @@ function ProductsTable({
                 </span>
               </div>
 
-              <div className="xl:col-span-1 flex justify-end">
+              <div className="xl:col-span-1 flex justify-end gap-2">
+                {product.active ? (
+                  <button
+                    type="button"
+                    title="Desactivar producto"
+                    onClick={() => onDeactivate?.(product)}
+                    className="
+                      inline-flex
+                      h-10
+                      w-10
+                      items-center
+                      justify-center
+                      rounded-full
+                      border
+                      border-rose-200
+                      bg-rose-50
+                      text-rose-600
+                      shadow-sm
+                      transition
+                      hover:bg-rose-100
+                    "
+                  >
+                    <Power size={16} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title="Activar producto"
+                    onClick={() => onActivate?.(product)}
+                    className="
+                      inline-flex
+                      h-10
+                      w-10
+                      items-center
+                      justify-center
+                      rounded-full
+                      border
+                      border-emerald-200
+                      bg-emerald-50
+                      text-emerald-700
+                      shadow-sm
+                      transition
+                      hover:bg-emerald-100
+                    "
+                  >
+                    <CheckCircle2 size={16} />
+                  </button>
+                )}
                 <button
                   type="button"
+                  title="Ver detalle"
                   onClick={() =>
                     onViewDetails(product)
                   }

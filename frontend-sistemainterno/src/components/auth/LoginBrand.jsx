@@ -29,9 +29,10 @@ function LoginBrand() {
           duration: 0.6,
         }}
         src={logo}
-        alt="PERUNEC"
+        alt="PeruNec"
         className="
-          w-[500px]
+          w-[340px]
+          max-w-full
           object-contain
         "
       />

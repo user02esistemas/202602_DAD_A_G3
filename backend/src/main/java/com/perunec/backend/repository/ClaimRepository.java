@@ -6,4 +6,5 @@ import com.perunec.backend.entity.Claim;
 
 public interface ClaimRepository extends JpaRepository<Claim, Long> {
     List<Claim> findAllByOrderByCreatedAtDesc();
+    List<Claim> findBySaleUserEmailOrderByCreatedAtDesc(String email);
 }

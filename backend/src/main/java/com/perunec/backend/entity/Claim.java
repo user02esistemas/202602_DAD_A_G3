@@ -18,6 +18,13 @@ public class Claim {
     @Column(name = "product_sku", length = 100)
     private String productSku;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_unit_id")
+    private ProductUnit productUnit;
+
+    @Column(name = "serial_number", length = 100)
+    private String serialNumber;
+
     @Column(columnDefinition = "TEXT", nullable = false)
     private String reason;
 
@@ -94,5 +101,21 @@ public class Claim {
 
     public void setResolution(String resolution) {
         this.resolution = resolution;
+    }
+
+    public ProductUnit getProductUnit() {
+        return productUnit;
+    }
+
+    public void setProductUnit(ProductUnit productUnit) {
+        this.productUnit = productUnit;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public void setSerialNumber(String serialNumber) {
+        this.serialNumber = serialNumber;
     }
 }

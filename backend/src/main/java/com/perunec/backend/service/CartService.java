@@ -119,7 +119,8 @@ public class CartService {
 
         for (CartItem item : cart.getItems()) {
             Product product = item.getProduct();
-            BigDecimal amount = product.getSalePrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+            BigDecimal unitPrice = product.getEffectiveSalePrice();
+            BigDecimal amount = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             subtotal = subtotal.add(amount);
             totalItems += item.getQuantity();
             items.add(new CartResponseItemDto(
@@ -127,7 +128,7 @@ public class CartService {
                     product.getName(),
                     product.getBrand().getName(),
                     imageUrl(product.getId()),
-                    product.getSalePrice(),
+                    unitPrice,
                     product.getStock(),
                     item.getQuantity(),
                     amount,

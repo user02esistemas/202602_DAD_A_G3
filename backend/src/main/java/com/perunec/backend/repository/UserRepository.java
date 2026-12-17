@@ -9,6 +9,8 @@ import com.perunec.backend.entity.User;
 public interface UserRepository
         extends JpaRepository<User, Long> {
 
+    Optional<User> findByGoogleSubject(String googleSubject);
+
     Optional<User> findByEmail(
             String email
     );

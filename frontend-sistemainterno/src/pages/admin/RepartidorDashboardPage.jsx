@@ -259,7 +259,10 @@ function RepartidorDashboardPage() {
         const address = order ? order.shippingAddress : selectedEnvio.destino;
         const city = order ? order.shippingCity : "Chiclayo";
 
-        const destCoords = await geocodeAddress(address, city);
+        const hasConfirmedPoint = Number.isFinite(order?.shippingLatitude) && Number.isFinite(order?.shippingLongitude);
+        const destCoords = hasConfirmedPoint
+          ? [order.shippingLatitude, order.shippingLongitude]
+          : await geocodeAddress(address, city);
 
         if (!mapContainerRef.current) return;
 
@@ -284,9 +287,15 @@ function RepartidorDashboardPage() {
           iconAnchor: [16, 16]
         });
 
+        const popup = document.createElement('div');
+        const popupTitle = document.createElement('strong');
+        popupTitle.textContent = 'Destino de entrega';
+        const popupAddress = document.createElement('div');
+        popupAddress.textContent = address || '';
+        popup.append(popupTitle, popupAddress);
         L.marker(destCoords, { icon: clientIcon })
           .addTo(map)
-          .bindPopup(`<b>Destino de Entrega</b><br/>${address}`)
+          .bindPopup(popup)
           .openPopup();
 
         if (selectedEnvio.estado === "en_camino") {
@@ -539,6 +548,11 @@ function RepartidorDashboardPage() {
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                       <MapPin size={13} /> Ubicación de Entrega
                     </p>
+                    <p className="text-xs text-slate-500">
+                      {Number.isFinite(selectedOrder?.shippingLatitude) && Number.isFinite(selectedOrder?.shippingLongitude)
+                        ? "Punto confirmado por el cliente"
+                        : "Ubicación aproximada a partir de la dirección"}
+                    </p>
                     <div className="relative">
                       {mapLoading && (
                         <div className="absolute inset-0 bg-slate-50/80 backdrop-blur-xs flex items-center justify-center z-10 rounded-2xl">
@@ -553,7 +567,7 @@ function RepartidorDashboardPage() {
                     </div>
                     {selectedEnvio.estado === "en_camino" && (
                       <p className="text-[10px] text-indigo-600 font-semibold italic flex items-center gap-1">
-                        <Navigation size={10} className="animate-bounce" /> Ruta óptima trazada desde el almacén central de Chiclayo.
+                        <Navigation size={10} className="animate-bounce" /> Trazado desde el almacén central de Chiclayo.
                       </p>
                     )}
                   </div>

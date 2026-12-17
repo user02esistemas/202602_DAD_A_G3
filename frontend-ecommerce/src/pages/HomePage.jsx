@@ -7,14 +7,25 @@ import { ProductCard } from "../components/ProductCard";
 import { EmptyState } from "../components/EmptyState";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import api, { imageUrl } from "../api";
+import { getDiscountPercent, sortAvailableFirst } from "../utils/format";
 
-function ProductGrid({ title, products, loading }) {
+function ProductGrid({ title, badge, actionLink, actionLabel, products, loading }) {
   return (
     <section className="section">
-      <h2>{title}</h2>
+      <div className="section-head">
+        <div className="section-title-group">
+          <h2>{title}</h2>
+          {badge && <span className="section-pill">{badge}</span>}
+        </div>
+        {actionLink && (
+          <Link to={actionLink} className="section-link">
+            {actionLabel}
+          </Link>
+        )}
+      </div>
       {loading ? (
         <div className="grid">
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 4 }).map((_, i) => (
             <div className="skeleton" key={i} />
           ))}
         </div>
@@ -49,21 +60,21 @@ export function HomePage() {
   const fallbackBanners = [
     {
       title: "Componentes de Refrigeración Líquida",
-      subtitle: "Mantén tu procesador bajo temperaturas heladas",
+      subtitle: "Mantén tu procesador bajo temperaturas estables",
       link: "/productos?categoria=Refrigeración",
-      gradient: "linear-gradient(135deg, #0f172a, #1e3a8a)",
+      gradient: "linear-gradient(135deg, #0b1f4d, #16336d)",
     },
     {
       title: "Laptops Gamer de Última Generación",
-      subtitle: "Rendimiento extremo sin compromisos en cualquier lugar",
-      link: "/productos?categoria=Laptops",
-      gradient: "linear-gradient(135deg, #180828, #3b0764)",
+      subtitle: "Rendimiento profesional para juego y trabajo",
+      link: "/productos?categoria=Laptos",
+      gradient: "linear-gradient(135deg, #111827, #0b1f4d)",
     },
     {
-      title: "Procesadores de Alto Rendimiento",
-      subtitle: "Eleva tus fps y velocidad de procesamiento al máximo",
-      link: "/productos?categoria=Procesadores",
-      gradient: "linear-gradient(135deg, #051d18, #064e3b)",
+      title: "Ofertas en Hardware y Periféricos",
+      subtitle: "Aprovecha descuentos activos y envío gratis",
+      link: "/productos?ofertas=true",
+      gradient: "linear-gradient(135deg, #0b1f4d, #991b1b)",
     },
   ];
 
@@ -175,7 +186,19 @@ export function HomePage() {
           ))
         )}
       </section>
-      <ProductGrid title="Productos destacados" products={products} loading={loading} />
+      {(loading || products.some((p) => p.stock > 0 && getDiscountPercent(p) > 0)) && (
+        <ProductGrid
+          title="Ofertas"
+          badge="Descuentos activos"
+          actionLink="/productos?ofertas=true"
+          actionLabel="Ver todas las ofertas →"
+          products={[...products]
+            .filter((p) => p.stock > 0 && getDiscountPercent(p) > 0)
+            .sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a))}
+          loading={loading}
+        />
+      )}
+      <ProductGrid title="Productos destacados" products={sortAvailableFirst(products)} loading={loading} />
     </Layout>
   );
 }

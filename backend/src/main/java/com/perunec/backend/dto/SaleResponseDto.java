@@ -17,6 +17,7 @@ public class SaleResponseDto {
     private String clientEmail;
     private String documentType;
     private String receiptCode;
+    private BigDecimal shippingCost = BigDecimal.ZERO;
 
     public SaleResponseDto(
             Long id,
@@ -86,5 +87,13 @@ public class SaleResponseDto {
 
     public String getReceiptCode() {
         return receiptCode;
+    }
+
+    public BigDecimal getShippingCost() {
+        return shippingCost;
+    }
+
+    public void setShippingCost(BigDecimal shippingCost) {
+        this.shippingCost = shippingCost != null ? shippingCost : BigDecimal.ZERO;
     }
 }

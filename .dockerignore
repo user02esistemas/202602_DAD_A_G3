@@ -1,0 +1,11 @@
+**
+!docker
+!docker/web.Dockerfile
+!docker/nginx.conf
+!frontend-ecommerce
+!frontend-ecommerce/**
+!frontend-sistemainterno
+!frontend-sistemainterno/**
+**/node_modules
+**/dist
+**/.env*

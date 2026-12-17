@@ -1,5 +1,10 @@
 package com.perunec.backend.service;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +25,10 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
 
     private final JwtService jwtService;
+    private static final String LEGACY_GOOGLE_PASSWORD = "GooglePassword123";
+
+    @Value("${google.oauth.client-id:1009219968501-b6dba7pcs9blg6lj5cnhk32tol2fn7el.apps.googleusercontent.com}")
+    private String googleClientId;
 
     public AuthService(
             UserRepository userRepository,
@@ -51,7 +60,8 @@ public class AuthService {
                         user.getPasswordHash()
                 );
 
-        if (!validPassword) {
+        if (!validPassword || !Boolean.TRUE.equals(user.getActive())
+                || LEGACY_GOOGLE_PASSWORD.equals(dto.getPassword())) {
             throw new RuntimeException(
                     "Credenciales incorrectas"
             );
@@ -77,6 +87,9 @@ public class AuthService {
     public AuthResponseDto registerClient(
             ClientRegisterRequestDto dto
     ) {
+        if (LEGACY_GOOGLE_PASSWORD.equals(dto.getPassword())) {
+            throw new IllegalArgumentException("Elige otra contraseña.");
+        }
         if (userRepository.existsByEmail(dto.getEmail())) {
             throw new RuntimeException("El correo ya esta registrado");
         }
@@ -114,23 +127,42 @@ public class AuthService {
     }
 
     public AuthResponseDto loginWithGoogle(com.perunec.backend.dto.GoogleLoginRequestDto dto) {
-        String url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + dto.getIdToken();
+        URI url = URI.create("https://oauth2.googleapis.com/tokeninfo?id_token="
+                + URLEncoder.encode(dto.getIdToken(), StandardCharsets.UTF_8));
         org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
         try {
             java.util.Map<?, ?> payload = restTemplate.getForObject(url, java.util.Map.class);
-            if (payload == null || payload.containsKey("error")) {
+            if (payload == null || !googleClientId.equals(payload.get("aud"))
+                    || !("accounts.google.com".equals(payload.get("iss")) || "https://accounts.google.com".equals(payload.get("iss")))
+                    || Long.parseLong(String.valueOf(payload.get("exp"))) <= java.time.Instant.now().getEpochSecond()
+                    || !"true".equalsIgnoreCase(String.valueOf(payload.get("email_verified")))
+                    || !(payload.get("sub") instanceof String subject) || subject.isBlank()
+                    || !(payload.get("email") instanceof String verifiedEmail) || verifiedEmail.isBlank()) {
                 throw new RuntimeException("Token de Google invalido");
             }
-            String email = (String) payload.get("email");
+            String email = verifiedEmail.toLowerCase(java.util.Locale.ROOT);
             String firstName = (String) payload.get("given_name");
             String lastName = (String) payload.get("family_name");
             if (lastName == null) lastName = "Usuario Google";
             if (firstName == null) firstName = "Google";
 
-            java.util.Optional<User> optionalUser = userRepository.findByEmail(email.toLowerCase());
-            User user;
-            if (optionalUser.isPresent()) {
-                user = optionalUser.get();
+            User user = userRepository.findByGoogleSubject(subject).orElse(null);
+            if (user == null) {
+                user = userRepository.findByEmail(email).orElse(null);
+            }
+            if (user != null) {
+                if (!Boolean.TRUE.equals(user.getActive()) || !"CLIENTE".equals(user.getRole().getName())) {
+                    throw new IllegalArgumentException("Cuenta de Google no autorizada para la tienda.");
+                }
+                if (!subject.equals(user.getGoogleSubject())) {
+                    boolean googleOwnsEmail = email.endsWith("@gmail.com")
+                            || (payload.get("hd") instanceof String domain && !domain.isBlank());
+                    if (user.getGoogleSubject() != null || !googleOwnsEmail) {
+                        throw new IllegalArgumentException("Usa el correo y la contraseña de tu cuenta.");
+                    }
+                    user.setGoogleSubject(subject);
+                    userRepository.save(user);
+                }
             } else {
                 Role clientRole = roleRepository
                         .findByName("CLIENTE")
@@ -139,11 +171,12 @@ public class AuthService {
                 user = new User();
                 user.setFirstName(firstName);
                 user.setLastName(lastName);
-                user.setEmail(email.toLowerCase());
+                user.setEmail(email);
+                user.setGoogleSubject(subject);
                 user.setPhone(null);
                 user.setActive(true);
                 user.setRole(clientRole);
-                user.setPasswordHash(passwordEncoder.encode("GooglePassword123"));
+                user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
                 user.setDni(null);
 
                 user = userRepository.save(user);
@@ -162,8 +195,10 @@ public class AuthService {
                     user.getDni()
             );
 
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error al autenticar con Google: " + e.getMessage());
+            throw new IllegalArgumentException("No se pudo validar la cuenta de Google.");
         }
     }
 

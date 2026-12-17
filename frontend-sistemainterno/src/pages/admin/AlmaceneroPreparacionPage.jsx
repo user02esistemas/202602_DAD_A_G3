@@ -17,6 +17,7 @@ import {
   ClipboardList
 } from "lucide-react";
 import { getAllOrders, updateOrderStatus } from "@/services/orderService";
+import { getAvailableUnits } from "@/services/productUnitService";
 import { getImageUrl } from "@/utils/imageUrl";
 
 const formatPrice = (value) => {
@@ -33,6 +34,10 @@ function AlmaceneroPreparacionPage() {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [checkedItems, setCheckedItems] = useState({});
+  const [availableUnitsByProduct, setAvailableUnitsByProduct] = useState({});
+  const [selectedSerialsByProduct, setSelectedSerialsByProduct] = useState({});
+  const [manualSerialInput, setManualSerialInput] = useState({});
+  const [loadingUnits, setLoadingUnits] = useState(false);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
@@ -89,15 +94,172 @@ function AlmaceneroPreparacionPage() {
     loadOrders();
   }, [initialOrderId]);
 
+  useEffect(() => {
+    let active = true;
+    setSelectedSerialsByProduct({});
+
+    const isPending =
+      selectedOrder &&
+      (selectedOrder.status === "RECIBIDO" || selectedOrder.status === "PENDIENTE");
+    if (!isPending) {
+      return;
+    }
+
+    const serialProductIds = Array.from(
+      new Set(
+        (selectedOrder.items || [])
+          .filter((item) => item.requiresSerial && !(item.serialNumbers?.length > 0))
+          .map((item) => item.productId)
+      )
+    );
+
+    if (serialProductIds.length === 0) {
+      return;
+    }
+
+    const fetchUnits = async () => {
+      setLoadingUnits(true);
+      try {
+        const entries = await Promise.all(
+          serialProductIds.map(async (productId) => {
+            try {
+              const units = await getAvailableUnits(productId);
+              return [productId, Array.isArray(units) ? units : []];
+            } catch {
+              return [productId, []];
+            }
+          })
+        );
+        if (active) {
+          setAvailableUnitsByProduct((prev) => ({
+            ...prev,
+            ...Object.fromEntries(entries),
+          }));
+        }
+      } finally {
+        if (active) setLoadingUnits(false);
+      }
+    };
+
+    fetchUnits();
+    return () => {
+      active = false;
+    };
+  }, [selectedOrder?.id, selectedOrder?.status]);
+
+  const toggleSerialSelection = (productId, serial, maxQty) => {
+    setSelectedSerialsByProduct((prev) => {
+      const current = prev[productId] || [];
+      if (current.includes(serial)) {
+        return { ...prev, [productId]: current.filter((s) => s !== serial) };
+      }
+      if (maxQty === 1) {
+        return { ...prev, [productId]: [serial] };
+      }
+      if (current.length >= maxQty) {
+        return prev;
+      }
+      return { ...prev, [productId]: [...current, serial] };
+    });
+  };
+
+  const autoSelectFifoSerials = (productId, qty) => {
+    const available = availableUnitsByProduct[productId] || [];
+    const chosen = available.slice(0, qty).map((u) => u.serialNumber);
+    setSelectedSerialsByProduct((prev) => ({ ...prev, [productId]: chosen }));
+  };
+
+  const addManualSerialToOrder = (productId, maxQty) => {
+    const raw = (manualSerialInput[productId] || "").trim().toUpperCase();
+    if (!raw) return;
+    setSelectedSerialsByProduct((prev) => {
+      const current = prev[productId] || [];
+      if (current.some((s) => s.toUpperCase() === raw)) {
+        return prev;
+      }
+      if (current.length >= maxQty) {
+        if (maxQty === 1) return { ...prev, [productId]: [raw] };
+        return prev;
+      }
+      return { ...prev, [productId]: [...current, raw] };
+    });
+    setManualSerialInput((prev) => ({ ...prev, [productId]: "" }));
+    setError("");
+  };
+
+  const generateMissingSerialsForPacking = (item) => {
+    const current = selectedSerialsByProduct[item.productId] || [];
+    const available = availableUnitsByProduct[item.productId] || [];
+    const next = [...current];
+    for (const unit of available) {
+      if (next.length >= item.quantity) break;
+      if (!next.includes(unit.serialNumber)) {
+        next.push(unit.serialNumber);
+      }
+    }
+    const skuClean = (item.sku || `PRD${item.productId}`)
+      .replace(/[^A-Za-z0-9]/g, "")
+      .slice(0, 6)
+      .toUpperCase();
+    const stamp = Date.now().toString(36).toUpperCase().slice(-4);
+    let idx = 1;
+    while (next.length < item.quantity) {
+      const candidate = `SN-${skuClean}-P${selectedOrder?.id || 0}-${stamp}-${String(idx++).padStart(2, "0")}`;
+      if (!next.includes(candidate)) {
+        next.push(candidate);
+      }
+    }
+    setSelectedSerialsByProduct((prev) => ({ ...prev, [item.productId]: next }));
+    setError("");
+  };
+
+  const hasPendingSerialMissing = (order) => {
+    if (!order) return false;
+    const isPending = order.status === "RECIBIDO" || order.status === "PENDIENTE";
+    if (!isPending) return false;
+    return (order.items || []).some((item) => {
+      if (!item.requiresSerial || (item.serialNumbers?.length || 0) > 0) return false;
+      return (selectedSerialsByProduct[item.productId]?.length || 0) !== item.quantity;
+    });
+  };
+
   const handleUpdateStatus = async (orderId, newStatus) => {
+    const targetOrder = selectedOrder;
+    if (targetOrder && targetOrder.id === orderId) {
+      for (const item of targetOrder.items || []) {
+        if (item.requiresSerial && !(item.serialNumbers?.length > 0)) {
+          const picked = selectedSerialsByProduct[item.productId] || [];
+          if (picked.length !== item.quantity) {
+            setError(
+              `Debes asignar ${item.quantity} número(s) de serie para "${item.productName}" antes de marcar como PREPARADO.`
+            );
+            return;
+          }
+        }
+      }
+    }
+
+    const serialAssignments = {};
+    for (const item of targetOrder?.items || []) {
+      const picked = selectedSerialsByProduct[item.productId] || [];
+      if (picked.length > 0) {
+        serialAssignments[item.productId] = picked;
+      }
+    }
+
     setActionLoading(true);
     setError("");
     setSuccessMsg("");
     try {
-      await updateOrderStatus(orderId, newStatus);
+      await updateOrderStatus(
+        orderId,
+        newStatus,
+        Object.keys(serialAssignments).length > 0 ? serialAssignments : null
+      );
       setSuccessMsg(`¡Pedido #${orderId} marcado como listo para recojo (PREPARADO)!`);
       setSelectedOrder(null);
       setCheckedItems({});
+      setSelectedSerialsByProduct({});
       
       // Limpiar query param para evitar re-seleccionar
       navigate("/almacenero/preparacion", { replace: true });
@@ -105,7 +267,7 @@ function AlmaceneroPreparacionPage() {
       window.setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err) {
       console.error(err);
-      setError("No se pudo actualizar el estado del pedido.");
+      setError(err?.response?.data?.message || "No se pudo actualizar el estado del pedido.");
     } finally {
       setActionLoading(false);
     }
@@ -312,30 +474,172 @@ function AlmaceneroPreparacionPage() {
                 <div className="space-y-2">
                   {selectedOrder.items?.map((item) => {
                     const isPending = selectedOrder.status === "RECIBIDO" || selectedOrder.status === "PENDIENTE";
+                    const needsSerialPick =
+                      isPending && item.requiresSerial && !(item.serialNumbers?.length > 0);
+                    const availableUnits = availableUnitsByProduct[item.productId] || [];
+                    const pickedSerials = selectedSerialsByProduct[item.productId] || [];
                     return (
                       <div
                         key={item.productId}
-                        className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all ${
+                        className={`p-3.5 rounded-2xl border transition-all space-y-2.5 ${
                           checkedItems[item.productId] ? "bg-slate-50/50 border-slate-200" : "border-slate-150"
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={!isPending || !!checkedItems[item.productId]}
-                            disabled={!isPending}
-                            onChange={() => {
-                              toggleItemCheck(item.productId);
-                            }}
-                            className="h-4.5 w-4.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer disabled:opacity-80 shrink-0"
-                          />
-                          <p className={`text-xs font-bold truncate ${
-                            (isPending && checkedItems[item.productId]) ? "line-through text-slate-400 font-medium" : "text-slate-700"
-                          }`}>
-                            {item.productName}
-                          </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={!isPending || !!checkedItems[item.productId]}
+                              disabled={!isPending}
+                              onChange={() => {
+                                toggleItemCheck(item.productId);
+                              }}
+                              className="h-4.5 w-4.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer disabled:opacity-80 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className={`text-xs font-bold truncate ${
+                                (isPending && checkedItems[item.productId]) ? "line-through text-slate-400 font-medium" : "text-slate-700"
+                              }`}>
+                                {item.productName}
+                              </p>
+                              {item.requiresSerial && (
+                                <span className="inline-block mt-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                                  Requiere S/N
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-xs text-slate-500 font-semibold shrink-0">x{item.quantity}</span>
                         </div>
-                        <span className="text-xs text-slate-500 font-semibold shrink-0">x{item.quantity}</span>
+
+                        {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                          <div className="pt-2 border-t border-slate-100">
+                            <span className="text-[10px] font-bold uppercase text-emerald-700 block mb-1">
+                              S/N Asignados:
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {item.serialNumbers.map((sn) => (
+                                <span
+                                  key={sn}
+                                  className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-mono font-bold text-emerald-800"
+                                >
+                                  {sn}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {needsSerialPick && (
+                          <div className="pt-2 border-t border-slate-100 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                                Selecciona S/N ({pickedSerials.length} / {item.quantity})
+                              </span>
+                              {availableUnits.length >= item.quantity && (
+                                <button
+                                  type="button"
+                                  onClick={() => autoSelectFifoSerials(item.productId, item.quantity)}
+                                  className="rounded-lg bg-slate-100 hover:bg-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 transition cursor-pointer"
+                                >
+                                  Auto-asignar (FIFO)
+                                </button>
+                              )}
+                            </div>
+
+                            {loadingUnits && availableUnits.length === 0 ? (
+                              <p className="text-[11px] text-slate-400">Cargando series disponibles...</p>
+                            ) : (
+                              <div className="space-y-2">
+                                {availableUnits.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                                    {availableUnits.map((unit) => {
+                                      const isSelected = pickedSerials.includes(unit.serialNumber);
+                                      return (
+                                        <button
+                                          key={unit.id}
+                                          type="button"
+                                          onClick={() =>
+                                            toggleSerialSelection(item.productId, unit.serialNumber, item.quantity)
+                                          }
+                                          className={`rounded-lg border px-2 py-1 text-[11px] font-mono font-semibold transition cursor-pointer ${
+                                            isSelected
+                                              ? "border-slate-900 bg-slate-900 text-white"
+                                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                                          }`}
+                                        >
+                                          {unit.serialNumber}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                                {pickedSerials.filter((sn) => !availableUnits.some((u) => u.serialNumber === sn)).length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {pickedSerials
+                                      .filter((sn) => !availableUnits.some((u) => u.serialNumber === sn))
+                                      .map((sn) => (
+                                        <button
+                                          key={sn}
+                                          type="button"
+                                          onClick={() => toggleSerialSelection(item.productId, sn, item.quantity)}
+                                          className="rounded-lg border border-indigo-700 bg-indigo-700 px-2 py-1 text-[11px] font-mono font-semibold text-white cursor-pointer"
+                                          title="Clic para quitar"
+                                        >
+                                          {sn} ×
+                                        </button>
+                                      ))}
+                                  </div>
+                                )}
+
+                                {availableUnits.length < item.quantity && (
+                                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[10px] font-semibold text-slate-600">
+                                        Escanea o registra el S/N físico de la caja:
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => generateMissingSerialsForPacking(item)}
+                                        className="rounded-lg bg-slate-200 hover:bg-slate-300 px-2 py-1 text-[10px] font-bold text-slate-800 transition cursor-pointer"
+                                      >
+                                        Generar S/N
+                                      </button>
+                                    </div>
+                                    <div className="flex gap-1.5">
+                                      <input
+                                        type="text"
+                                        value={manualSerialInput[item.productId] || ""}
+                                        onChange={(e) =>
+                                          setManualSerialInput((prev) => ({
+                                            ...prev,
+                                            [item.productId]: e.target.value,
+                                          }))
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addManualSerialToOrder(item.productId, item.quantity);
+                                          }
+                                        }}
+                                        placeholder="Ej: SN-LOGI-001"
+                                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-mono outline-none focus:border-slate-400"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => addManualSerialToOrder(item.productId, item.quantity)}
+                                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800 cursor-pointer"
+                                      >
+                                        Agregar
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -359,7 +663,11 @@ function AlmaceneroPreparacionPage() {
               {selectedOrder.status === "RECIBIDO" || selectedOrder.status === "PENDIENTE" ? (
                 <button
                   onClick={() => handleUpdateStatus(selectedOrder.id, "PREPARADO")}
-                  disabled={actionLoading || selectedOrder.items?.some((it) => !checkedItems[it.productId])}
+                  disabled={
+                    actionLoading ||
+                    selectedOrder.items?.some((it) => !checkedItems[it.productId]) ||
+                    hasPendingSerialMissing(selectedOrder)
+                  }
                   className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {actionLoading ? "Procesando..." : "Listo para Recojo"}
@@ -481,6 +789,20 @@ function AlmaceneroPreparacionPage() {
                           <div className="bg-slate-100/50 p-2.5 rounded-xl border border-slate-150/40 text-xs text-slate-600 mt-1 max-h-16 overflow-y-auto text-left">
                             <span className="font-semibold text-slate-500 text-[10px] uppercase block tracking-wider mb-0.5">Especificaciones:</span>
                             {item.description}
+                          </div>
+                        )}
+
+                        {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 pt-1">
+                            <span className="text-[10px] font-bold uppercase text-emerald-700">S/N:</span>
+                            {item.serialNumbers.map((sn) => (
+                              <span
+                                key={sn}
+                                className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-800"
+                              >
+                                {sn}
+                              </span>
+                            ))}
                           </div>
                         )}
                       </div>

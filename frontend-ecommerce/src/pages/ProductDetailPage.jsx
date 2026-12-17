@@ -4,7 +4,7 @@ import { Minus, Truck } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useStockSocket } from "../hooks/useStockSocket";
 import api, { imageUrl } from "../api";
-import { fallbackImage, money } from "../utils/format";
+import { fallbackImage, getDiscountPercent, money } from "../utils/format";
 import { Layout } from "../components/Layout";
 import { EmptyState } from "../components/EmptyState";
 
@@ -56,9 +56,12 @@ export function ProductDetailPage() {
     return <Layout><EmptyState title="Producto no disponible" text="El producto aparecerá cuando exista en el sistema interno." /></Layout>;
   }
 
-  const isLowStock = product.stock > 0 && product.stock <= (product.minimumStock || 3);
+  const outOfStock = Number(product.stock) <= 0;
+  const isLowStock = !outOfStock && product.stock <= (product.minimumStock || 3);
   const regularPrice = Number(product.regularPrice || product.salePrice);
-  const hasDiscount = regularPrice > Number(product.salePrice);
+  const salePrice = Number(product.salePrice);
+  const hasDiscount = regularPrice > salePrice;
+  const discountPercent = getDiscountPercent(product);
 
   return (
     <Layout>
@@ -80,18 +83,35 @@ export function ProductDetailPage() {
             ))}
           </div>
           <div
-            className="main-photo-container"
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
+            className={outOfStock ? "main-photo-container out-of-stock" : "main-photo-container"}
+            onMouseMove={outOfStock ? undefined : handleMouseMove}
+            onMouseLeave={outOfStock ? undefined : handleMouseLeave}
           >
             <img className="main-photo" src={imageUrl(activeImage) || fallbackImage(product.name)} alt={product.name} />
-            <div className="zoom-lens" style={zoomStyle} />
+            {outOfStock ? (
+              <span className="out-of-stock-ribbon large">Agotado</span>
+            ) : (
+              <div className="zoom-lens" style={zoomStyle} />
+            )}
           </div>
         </div>
         <div className="buy-box">
-          {product.badges && product.badges.length > 0 && (
-            <div className="badges inline">
-              {product.badges.map((badge) => <span key={badge}>{badge}</span>)}
+          {(discountPercent > 0 || product.freeShipping || isLowStock) && (
+            <div className="card-tags" style={{ marginBottom: "10px" }}>
+              {discountPercent > 0 && (
+                <span className="tag-pill discount">-{discountPercent}%</span>
+              )}
+              {product.freeShipping && (
+                <span className="tag-pill shipping">
+                  <Truck size={12} />
+                  Envío gratis
+                </span>
+              )}
+              {isLowStock && (
+                <span className="tag-pill limited">
+                  {product.stock === 1 ? "Última unidad" : `Stock limitado (${product.stock})`}
+                </span>
+              )}
             </div>
           )}
           <h1>{product.name}</h1>
@@ -125,11 +145,11 @@ export function ProductDetailPage() {
               <span style={{ color: "#6b7280" }}>Envío a calcular según destino</span>
             )}
           </div>
-          <p className={product.stock === 0 ? "stock warn" : isLowStock ? "stock warn" : "stock"} style={{ color: product.stock === 0 || isLowStock ? "#d97706" : "#047857" }}>
+          <p className={product.stock === 0 ? "stock warn" : isLowStock ? "stock warn" : "stock"} style={{ color: product.stock === 0 || isLowStock ? "#92400e" : "#065f46" }}>
             {product.stock === 0
               ? "Stock agotado"
               : isLowStock
-              ? `⚠ ¡Solo quedan ${product.stock} unidades disponibles!`
+              ? `Stock limitado: quedan ${product.stock} ${product.stock === 1 ? "unidad" : "unidades"} disponibles`
               : `Stock disponible: ${product.stock} unidades`}
           </p>
           <div className="stepper-control">

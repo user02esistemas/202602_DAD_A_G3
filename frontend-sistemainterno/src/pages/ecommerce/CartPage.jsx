@@ -15,6 +15,7 @@ import {
 
 import { useCart } from "@/contexts/CartContext";
 import { createSale, sendReceiptEmail } from "@/services/saleService";
+import { getAvailableUnits } from "@/services/productUnitService";
 
 function CartPage() {
   const {
@@ -46,8 +47,103 @@ function CartPage() {
   // Success Receipt Modal State
   const [completedSale, setCompletedSale] = useState(null);
   const [emailSent, setEmailSent] = useState(false);
+  const [availableUnitsByProduct, setAvailableUnitsByProduct] = useState({});
+  const [selectedSerialsByProduct, setSelectedSerialsByProduct] = useState({});
+  const [serialSearchByProduct, setSerialSearchByProduct] = useState({});
 
   const hasProducts = cartItems.length > 0;
+
+  useEffect(() => {
+    let active = true;
+    const serialItems = cartItems.filter((item) => item.product?.requiresSerial);
+
+    // Prune selections for removed products or reduced quantities
+    setSelectedSerialsByProduct((prev) => {
+      let changed = false;
+      const next = {};
+      for (const item of cartItems) {
+        const pid = item.product.id;
+        if (prev[pid]) {
+          const trimmed = prev[pid].slice(0, item.quantity);
+          if (trimmed.length !== prev[pid].length) changed = true;
+          next[pid] = trimmed;
+        }
+      }
+      if (Object.keys(prev).length !== Object.keys(next).length) changed = true;
+      return changed ? next : prev;
+    });
+
+    if (serialItems.length === 0) return;
+
+    const fetchAvailable = async () => {
+      const entries = await Promise.all(
+        serialItems.map(async (item) => {
+          try {
+            const units = await getAvailableUnits(item.product.id);
+            return [item.product.id, Array.isArray(units) ? units : []];
+          } catch {
+            return [item.product.id, []];
+          }
+        })
+      );
+      if (active) {
+        setAvailableUnitsByProduct((prev) => ({
+          ...prev,
+          ...Object.fromEntries(entries),
+        }));
+      }
+    };
+
+    fetchAvailable();
+    return () => {
+      active = false;
+    };
+  }, [cartItems]);
+
+  const toggleCartSerial = (productId, serial, maxQty) => {
+    setSelectedSerialsByProduct((prev) => {
+      const current = prev[productId] || [];
+      if (current.includes(serial)) {
+        return { ...prev, [productId]: current.filter((s) => s !== serial) };
+      }
+      if (maxQty === 1) {
+        return { ...prev, [productId]: [serial] };
+      }
+      if (current.length >= maxQty) {
+        return prev;
+      }
+      return { ...prev, [productId]: [...current, serial] };
+    });
+  };
+
+  const autoSelectCartFifo = (productId, maxQty) => {
+    const units = availableUnitsByProduct[productId] || [];
+    setSelectedSerialsByProduct((prev) => ({
+      ...prev,
+      [productId]: units.slice(0, maxQty).map((u) => u.serialNumber),
+    }));
+  };
+
+  const handleQuickSerialAdd = (productId, maxQty) => {
+    const raw = (serialSearchByProduct[productId] || "").trim();
+    if (!raw) return;
+    const units = availableUnitsByProduct[productId] || [];
+    const match = units.find((u) => u.serialNumber?.toLowerCase() === raw.toLowerCase());
+    if (!match) {
+      setError(`El S/N "${raw}" no está disponible en almacén para este producto.`);
+      return;
+    }
+    const current = selectedSerialsByProduct[productId] || [];
+    if (!current.includes(match.serialNumber)) {
+      if (current.length >= maxQty && maxQty > 1) {
+        setError(`Ya seleccionaste las ${maxQty} series requeridas.`);
+        return;
+      }
+      toggleCartSerial(productId, match.serialNumber, maxQty);
+    }
+    setSerialSearchByProduct((prev) => ({ ...prev, [productId]: "" }));
+    setError("");
+  };
 
   // Auto-adjust client name and doc type defaults
   useEffect(() => {
@@ -101,14 +197,32 @@ function CartPage() {
       }
     }
 
+    for (const item of cartItems) {
+      if (item.product?.requiresSerial) {
+        const picked = selectedSerialsByProduct[item.product.id] || [];
+        if (picked.length !== item.quantity) {
+          setError(
+            `Selecciona ${item.quantity} número(s) de serie (S/N) para "${item.product.name}" antes de cobrar.`
+          );
+          return;
+        }
+      }
+    }
+
     setSaving(true);
 
     try {
       const saleRequestData = {
-        items: cartItems.map((item) => ({
-          productId: item.product.id,
-          quantity: item.quantity,
-        })),
+        items: cartItems.map((item) => {
+          const picked = selectedSerialsByProduct[item.product.id] || [];
+          return {
+            productId: item.product.id,
+            quantity: item.quantity,
+            ...(item.product?.requiresSerial || picked.length > 0
+              ? { serialNumbers: picked }
+              : {}),
+          };
+        }),
         paymentMethod,
         clientDocumentType: clientDocType,
         clientDocument: clientDoc,
@@ -124,6 +238,8 @@ function CartPage() {
       setEmailSent(false);
 
       clearCart();
+      setSelectedSerialsByProduct({});
+      setSerialSearchByProduct({});
       setSuccess("Venta realizada correctamente.");
     } catch (err) {
       console.error(err);
@@ -298,6 +414,92 @@ function CartPage() {
                       Subtotal: <span className="font-bold text-slate-900 text-sm">S/ {productSubtotal(item)}</span>
                     </div>
                   </div>
+
+                  {item.product?.requiresSerial && (() => {
+                    const pid = item.product.id;
+                    const units = availableUnitsByProduct[pid] || [];
+                    const picked = selectedSerialsByProduct[pid] || [];
+                    const query = (serialSearchByProduct[pid] || "").trim().toLowerCase();
+                    const visibleUnits = query
+                      ? units.filter((u) => u.serialNumber?.toLowerCase().includes(query))
+                      : units;
+
+                    return (
+                      <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                              Seleccionar S/N de Venta
+                            </span>
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold font-mono ${
+                                picked.length === item.quantity
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
+                            >
+                              {picked.length} / {item.quantity}
+                            </span>
+                          </div>
+                          {units.length >= item.quantity && (
+                            <button
+                              type="button"
+                              onClick={() => autoSelectCartFifo(pid, item.quantity)}
+                              className="rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[10px] font-bold text-slate-700 transition cursor-pointer"
+                            >
+                              Auto-asignar (FIFO)
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={serialSearchByProduct[pid] || ""}
+                            onChange={(e) =>
+                              setSerialSearchByProduct((prev) => ({ ...prev, [pid]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleQuickSerialAdd(pid, item.quantity);
+                              }
+                            }}
+                            placeholder="Escanear o filtrar S/N..."
+                            className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-mono outline-none focus:border-slate-400 focus:bg-white"
+                          />
+                        </div>
+
+                        {visibleUnits.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            {visibleUnits.map((unit) => {
+                              const isSelected = picked.includes(unit.serialNumber);
+                              return (
+                                <button
+                                  key={unit.id}
+                                  type="button"
+                                  onClick={() => toggleCartSerial(pid, unit.serialNumber, item.quantity)}
+                                  className={`rounded-lg border px-2 py-1 text-[11px] font-mono font-semibold transition cursor-pointer ${
+                                    isSelected
+                                      ? "border-slate-900 bg-slate-900 text-white"
+                                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                                  }`}
+                                >
+                                  {unit.serialNumber}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                            {units.length === 0
+                              ? "No hay series disponibles en almacén. Registra S/N en Productos → Trazabilidad S/N."
+                              : "Ningún S/N disponible coincide con el filtro."}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
             </div>
@@ -579,7 +781,14 @@ function CartPage() {
                   <div className="space-y-2 border-b border-dashed border-slate-200 pb-3">
                     {completedSale.items && completedSale.items.map((item, index) => (
                       <div key={index} className="flex text-xs text-slate-800">
-                        <span className="flex-1 font-semibold pr-2">{item.productName}</span>
+                        <span className="flex-1 font-semibold pr-2">
+                          {item.productName}
+                          {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                            <span className="block text-[10px] font-mono font-normal text-indigo-700 mt-0.5">
+                              S/N: {item.serialNumbers.join(", ")}
+                            </span>
+                          )}
+                        </span>
                         <span className="w-12 text-center text-slate-500 font-bold">{item.quantity}</span>
                         <span className="w-16 text-right text-slate-550">S/ {item.unitPrice.toFixed(2)}</span>
                         <span className="w-18 text-right font-bold text-slate-900">S/ {item.amount.toFixed(2)}</span>

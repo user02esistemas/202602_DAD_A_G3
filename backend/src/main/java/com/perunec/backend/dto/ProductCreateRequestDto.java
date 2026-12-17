@@ -1,6 +1,7 @@
 package com.perunec.backend.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -88,6 +89,8 @@ public class ProductCreateRequestDto {
     private Integer discountPercent = 0;
     private Boolean freeShipping = false;
     private java.math.BigDecimal shippingCost = java.math.BigDecimal.ZERO;
+    private Boolean requiresSerial = true;
+    private List<String> initialSerialNumbers;
 
     public ProductCreateRequestDto() {
     }
@@ -224,5 +227,21 @@ public class ProductCreateRequestDto {
 
     public void setShippingCost(java.math.BigDecimal shippingCost) {
         this.shippingCost = shippingCost;
+    }
+
+    public Boolean getRequiresSerial() {
+        return requiresSerial;
+    }
+
+    public void setRequiresSerial(Boolean requiresSerial) {
+        this.requiresSerial = requiresSerial;
+    }
+
+    public List<String> getInitialSerialNumbers() {
+        return initialSerialNumbers;
+    }
+
+    public void setInitialSerialNumbers(List<String> initialSerialNumbers) {
+        this.initialSerialNumbers = initialSerialNumbers;
     }
 }

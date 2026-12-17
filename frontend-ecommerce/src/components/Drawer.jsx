@@ -12,7 +12,12 @@ export function Drawer({ onClose }) {
     <div className="overlay" onClick={onClose}>
       <aside className="drawer" onClick={(event) => event.stopPropagation()}>
         <button className="icon-btn close" onClick={onClose}><X /></button>
-        <h2>Categorías</h2>
+        <h2>Explorar</h2>
+        <Link to="/productos?ofertas=true" onClick={onClose} style={{ color: "#e31a22" }}>
+          Ofertas
+        </Link>
+        <Link to="/productos" onClick={onClose}>Todos los productos</Link>
+        <h2 style={{ marginTop: "22px" }}>Categorías</h2>
         {categoriesList.map((category) => (
           <Link key={category} to={`/productos?categoria=${encodeURIComponent(category)}`} onClick={onClose}>{category}</Link>
         ))}

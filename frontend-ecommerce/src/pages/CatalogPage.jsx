@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useProducts } from "../hooks/useProducts";
 import { useBrands } from "../hooks/useBrands";
 import { useCategories } from "../hooks/useCategories";
-import { money } from "../utils/format";
+import { getDiscountPercent, sortAvailableFirst } from "../utils/format";
 import { Layout } from "../components/Layout";
 import { ProductCard } from "../components/ProductCard";
 import { EmptyState } from "../components/EmptyState";
@@ -15,11 +15,22 @@ export function CatalogPage() {
   const brandParam = searchParams.get("marca") || "";
   const minPriceParam = searchParams.get("precioMin") || "";
   const maxPriceParam = searchParams.get("precioMax") || "";
+  const offersOnly = searchParams.get("ofertas") === "true";
 
   const { products, loading } = useProducts(query);
-  const [sort, setSort] = useState("popular");
+  const [sort, setSort] = useState(offersOnly ? "discount" : "popular");
   const dbBrands = useBrands();
   const categories = useCategories();
+
+  const toggleOffers = (checked) => {
+    const nextParams = Object.fromEntries(searchParams);
+    if (checked) {
+      nextParams.ofertas = "true";
+    } else {
+      delete nextParams.ofertas;
+    }
+    setSearchParams(nextParams);
+  };
 
   const visibleBrands = useMemo(() => {
     if (categoryParam && categories.length > 0) {
@@ -52,6 +63,11 @@ export function CatalogPage() {
 
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
+      if (offersOnly) {
+        if (Number(product.stock) <= 0 || getDiscountPercent(product) <= 0) {
+          return false;
+        }
+      }
       if (categoryParam && product.categoryName?.toLowerCase() !== categoryParam.toLowerCase()) {
         return false;
       }
@@ -69,13 +85,22 @@ export function CatalogPage() {
       }
       return true;
     });
-  }, [products, categoryParam, brandParam, minPriceParam, maxPriceParam]);
+  }, [products, offersOnly, categoryParam, brandParam, minPriceParam, maxPriceParam]);
 
   const sortedProducts = useMemo(() => {
-    const list = [...filteredProducts];
-    if (sort === "asc") return list.sort((a, b) => a.salePrice - b.salePrice);
-    if (sort === "desc") return list.sort((a, b) => b.salePrice - a.salePrice);
-    return list;
+    if (sort === "discount") {
+      return sortAvailableFirst(
+        filteredProducts,
+        (a, b) => getDiscountPercent(b) - getDiscountPercent(a)
+      );
+    }
+    if (sort === "asc") {
+      return sortAvailableFirst(filteredProducts, (a, b) => a.salePrice - b.salePrice);
+    }
+    if (sort === "desc") {
+      return sortAvailableFirst(filteredProducts, (a, b) => b.salePrice - a.salePrice);
+    }
+    return sortAvailableFirst(filteredProducts);
   }, [filteredProducts, sort]);
 
   return (
@@ -83,6 +108,14 @@ export function CatalogPage() {
       <div className="catalog-layout">
         <aside className="filters">
           <h2>Filtros</h2>
+          <label className="check" style={{ display: "flex", alignItems: "center", margin: "10px 0 14px" }}>
+            <input
+              type="checkbox"
+              checked={offersOnly}
+              onChange={(e) => toggleOffers(e.target.checked)}
+            />
+            <span style={{ marginLeft: "6px", color: "#e31a22", fontWeight: "700" }}>Solo ofertas</span>
+          </label>
           <label>
             Precio mínimo
             <input
@@ -119,10 +152,11 @@ export function CatalogPage() {
         <section className="results">
           <div className="result-bar">
             <span>
-              Inicio &gt; Productos {categoryParam && `> ${categoryParam}`} {query && `> Búsqueda: "${query}"`}
+              Inicio &gt; {offersOnly ? "Ofertas" : "Productos"} {categoryParam && `> ${categoryParam}`} {query && `> Búsqueda: "${query}"`}
             </span>
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
               <option value="popular">Más Populares</option>
+              <option value="discount">Mayor Descuento</option>
               <option value="asc">Menor Precio</option>
               <option value="desc">Mayor Precio</option>
             </select>

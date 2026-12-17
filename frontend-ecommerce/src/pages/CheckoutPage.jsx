@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Check, MapPin } from "lucide-react";
+import { Check, Download, FileText, MapPin } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import api from "../api";
@@ -9,8 +9,30 @@ import { Stepper } from "../components/Stepper";
 import { CartPage } from "./CartPage";
 import { CheckoutShell } from "../components/CheckoutShell";
 import { PaymentOptions } from "../components/PaymentOptions";
+import { ReceiptModal, downloadOrderReceiptPdf } from "../components/ReceiptModal";
+import {
+  defaultCoordsFor,
+  initLeafletIcons,
+  reverseAddressCoords,
+  searchAddressCoords,
+} from "../utils/geocoding";
 
 const LOCATION_KEY = "perunec_delivery_location";
+const COORDS_KEY = "perunec_delivery_coords";
+
+function readStoredPoint() {
+  try {
+    const raw = sessionStorage.getItem(COORDS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lng)) {
+      return { shippingLatitude: parsed.lat, shippingLongitude: parsed.lng };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export function CheckoutPage() {
   const { user, updateUser } = useAuth();
@@ -19,6 +41,7 @@ export function CheckoutPage() {
   const [payment, setPayment] = useState("yape");
   const [shippingAddress, setShippingAddress] = useState(() => sessionStorage.getItem("perunec_exact_address") || "");
   const [order, setOrder] = useState(null);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [searchingMap, setSearchingMap] = useState(false);
 
   // States for Contact validation during checkout
@@ -73,16 +96,46 @@ export function CheckoutPage() {
 
   // States for Credit Card
   const [cardDetails, setCardDetails] = useState({ cardNumber: "", expiry: "", cvv: "", cardholder: "" });
-  const [saveCard, setSaveCard] = useState(true);
+  const [savedCard, setSavedCard] = useState(null);
+  const [saveCard, setSaveCard] = useState(false);
   const [useSavedCard, setUseSavedCard] = useState(true);
 
-  const delivery = sessionStorage.getItem(LOCATION_KEY) || "Chiclayo";
+  const [delivery, setDelivery] = useState(() => sessionStorage.getItem(LOCATION_KEY) || "Chiclayo");
   // Use product-level shipping costs. productShippingTotal = sum of shippingCost for items without freeShipping.
   const shipping = productShippingTotal ?? 0;
 
   const navigate = useNavigate();
   const mapRef = useRef(null);
   const markerRef = useRef(null);
+  const [shippingPoint, setShippingPoint] = useState(() => readStoredPoint());
+
+  useEffect(() => {
+    if (!user) return;
+    localStorage.removeItem(`perunec_user_card_${user.id}`);
+    api.get("/mi-cuenta")
+      .then(({ data }) => {
+        setSavedCard(data?.card || null);
+        if (!sessionStorage.getItem(LOCATION_KEY) && data?.shippingCity) {
+          setDelivery(data.shippingCity);
+        }
+        if (!sessionStorage.getItem("perunec_exact_address") && data?.shippingAddress) {
+          setShippingAddress(data.shippingAddress);
+        }
+      })
+      .catch(() => {
+        setSavedCard(null);
+      });
+  }, [user]);
+
+  const setPointAndStore = (lat, lng) => {
+    setShippingPoint({ shippingLatitude: lat, shippingLongitude: lng });
+    sessionStorage.setItem(COORDS_KEY, JSON.stringify({ lat, lng }));
+  };
+
+  const confirmMapPoint = () => {
+    const point = markerRef.current?.getLatLng();
+    if (point) setPointAndStore(point.lat, point.lng);
+  };
 
   // Initialize Map when reaching step 3 (Confirmación)
   useEffect(() => {
@@ -90,22 +143,17 @@ export function CheckoutPage() {
 
     const initMap = () => {
       if (!window.L) return;
+      initLeafletIcons();
 
-      // Fix Leaflet marker icons in bundlers/React by pointing directly to unpkg CDN
-      delete window.L.Icon.Default.prototype._getIconUrl;
-      window.L.Icon.Default.mergeOptions({
-        iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
-      });
-
-      const defaultCoords = delivery === "Lima" 
-        ? [-12.0464, -77.0428] 
-        : [-6.7719, -79.8441]; // Chiclayo
+      const defaultCoords = defaultCoordsFor(delivery);
+      const initialPoint = readStoredPoint();
+      const startCoords = initialPoint
+        ? [initialPoint.shippingLatitude, initialPoint.shippingLongitude]
+        : defaultCoords;
 
       const mapContainer = document.getElementById("checkout-map");
       if (!mapContainer) return;
-      
+
       if (mapRef.current) {
         mapRef.current.remove();
       }
@@ -114,55 +162,39 @@ export function CheckoutPage() {
       mapRef.current = map;
 
       window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
 
-      let marker = window.L.marker(defaultCoords, { draggable: true }).addTo(map);
+      const marker = window.L.marker(startCoords, { draggable: true }).addTo(map);
       markerRef.current = marker;
 
       const updateAddressFromCoords = async (lat, lng) => {
+        setPointAndStore(lat, lng);
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-          const data = await res.json();
-          if (data && data.address) {
-            const addr = data.address;
-            
-            // Extract and format clean address parts
-            const road = addr.road || addr.pedestrian || addr.path || "";
-            const houseNumber = addr.house_number || "";
-            const neighborhood = addr.neighbourhood || addr.suburb || addr.residential || "";
-            const city = addr.city || addr.town || addr.village || addr.county || "";
-
-            const parts = [];
-            if (road) {
-              parts.push(road + (houseNumber ? " " + houseNumber : ""));
-            }
-            if (neighborhood) {
-              parts.push(neighborhood);
-            }
-            if (city) {
-              parts.push(city);
-            }
-
-            const formatted = parts.length > 0 ? parts.join(", ") : data.display_name;
-            setShippingAddress(formatted);
+          const data = await reverseAddressCoords(lat, lng);
+          if (data?.address) {
+            setShippingAddress(data.address);
           }
         } catch (err) {
           console.error("Geocoding failed", err);
         }
       };
 
-      // Initial address pull based on defaults or prefilled value
       const checkAddressCoords = async () => {
+        if (initialPoint) {
+          map.setView(startCoords, 17);
+          marker.setLatLng(startCoords);
+          setShippingPoint(initialPoint);
+          return;
+        }
         if (shippingAddress.trim()) {
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(shippingAddress)}&limit=1`);
-            const data = await res.json();
-            if (data && data.length > 0) {
-              const { lat, lon } = data[0];
-              const coords = [parseFloat(lat), parseFloat(lon)];
+            const data = await searchAddressCoords(shippingAddress, delivery);
+            if (data.length > 0) {
+              const coords = [data[0].latitude, data[0].longitude];
               map.setView(coords, 17);
               marker.setLatLng(coords);
+              setPointAndStore(coords[0], coords[1]);
               return;
             }
           } catch (e) {
@@ -171,7 +203,6 @@ export function CheckoutPage() {
         }
         map.setView(defaultCoords, 15);
         marker.setLatLng(defaultCoords);
-        updateAddressFromCoords(defaultCoords[0], defaultCoords[1]);
       };
 
       checkAddressCoords();
@@ -188,7 +219,6 @@ export function CheckoutPage() {
       });
     };
 
-    // Delay slightly to ensure map container has mounted in DOM
     const timer = setTimeout(initMap, 150);
 
     return () => {
@@ -209,26 +239,22 @@ export function CheckoutPage() {
     }
     setSearchingMap(true);
     try {
-      // Append delivery city to limit and optimize search bounds
-      const query = `${shippingAddress.trim()}, ${delivery}, Peru`;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-      const data = await res.json();
-      if (data && data.length > 0) {
-        const { lat, lon } = data[0];
-        const newCoords = [parseFloat(lat), parseFloat(lon)];
-        
+      const data = await searchAddressCoords(shippingAddress, delivery);
+      if (data.length > 0) {
+        const newCoords = [data[0].latitude, data[0].longitude];
         if (mapRef.current) {
           mapRef.current.setView(newCoords, 17);
         }
         if (markerRef.current) {
           markerRef.current.setLatLng(newCoords);
         }
+        setPointAndStore(newCoords[0], newCoords[1]);
       } else {
         alert(`No pudimos ubicar "${shippingAddress}" en ${delivery}. Por favor, selecciona el punto manualmente haciendo clic en el mapa.`);
       }
     } catch (err) {
       console.error(err);
-      alert("Ocurrió un error al buscar la dirección en el mapa.");
+      alert(err.response?.data?.message || "Ocurrió un error al buscar la dirección en el mapa.");
     } finally {
       setSearchingMap(false);
     }
@@ -238,8 +264,7 @@ export function CheckoutPage() {
 
   const handlePaymentSubmit = () => {
     if (payment === "tarjeta") {
-      const saved = localStorage.getItem(`perunec_user_card_${user.id}`);
-      if (useSavedCard && saved) {
+      if (useSavedCard && savedCard) {
         setStep(3);
       } else {
         if (!cardDetails.cardNumber.trim() || !cardDetails.expiry.trim() || !cardDetails.cvv.trim() || !cardDetails.cardholder.trim()) {
@@ -267,23 +292,41 @@ export function CheckoutPage() {
 
   const submitOrder = async () => {
     try {
+      let paymentExtra = {};
+      if (payment === "tarjeta") {
+        if (useSavedCard && savedCard) {
+          paymentExtra = { useSavedCard: true };
+        } else {
+          const digits = cardDetails.cardNumber.replace(/\D/g, "");
+          const lastFour = digits.slice(-4);
+          if (saveCard) {
+            const [m, y] = cardDetails.expiry.split("/");
+            const { data: updatedProfile } = await api.put("/mi-cuenta/tarjeta-demo", {
+              holder: cardDetails.cardholder.trim(),
+              lastFour,
+              expiryMonth: Number(m),
+              expiryYear: 2000 + Number(y),
+            });
+            setSavedCard(updatedProfile?.card || null);
+          }
+          paymentExtra = { useSavedCard: false, demoCardLastFour: lastFour };
+        }
+      }
+
       const { data } = await api.post("/pedidos/checkout", {
         items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
         paymentMethod: payment,
         shippingCity: delivery,
         shippingAddress,
+        ...shippingPoint,
+        ...paymentExtra,
       });
-
-      // Save card details to profile automatically if a new card was filled in
-      if (payment === "tarjeta" && (!useSavedCard || !localStorage.getItem(`perunec_user_card_${user.id}`))) {
-        localStorage.setItem(`perunec_user_card_${user.id}`, JSON.stringify(cardDetails));
-      }
 
       setOrder(data);
       await clear();
       setStep(4);
     } catch (e) {
-      alert("Error al procesar la compra. Valida stock e intenta de nuevo.");
+      alert(e.response?.data?.message || "Error al procesar la compra. Valida stock e intenta de nuevo.");
     }
   };
 
@@ -298,7 +341,7 @@ export function CheckoutPage() {
           <CheckoutShell subtotal={subtotal} shipping={shipping}>
             <div style={{ padding: "24px", background: "#fff", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)" }}>
               <h2 style={{ fontSize: "20px", fontWeight: "bold", marginBottom: "10px", color: "#1f2937" }}>
-                ¡Completa tus Datos de Contacto! 📦
+                Completa tus Datos de Contacto
               </h2>
               <p style={{ fontSize: "14px", color: "#6b7280", marginBottom: "20px", lineHeight: "1.5" }}>
                 Para poder procesar tu compra y realizar la entrega, necesitamos que registres tu número de teléfono celular y DNI. El repartidor los utilizará para comunicarse contigo al entregar el paquete.
@@ -348,15 +391,16 @@ export function CheckoutPage() {
             {step === 2 && (
               <CheckoutShell subtotal={subtotal} shipping={shipping}>
                 <h1>Método de Pago</h1>
-                <PaymentOptions 
-                  payment={payment} 
-                  setPayment={setPayment} 
+                <PaymentOptions
+                  payment={payment}
+                  setPayment={setPayment}
                   cardDetails={cardDetails}
                   setCardDetails={setCardDetails}
                   saveCard={saveCard}
                   setSaveCard={setSaveCard}
                   useSavedCard={useSavedCard}
                   setUseSavedCard={setUseSavedCard}
+                  savedCard={savedCard}
                 />
                 <button className="primary wide" style={{ marginTop: "20px" }} onClick={handlePaymentSubmit}>Finalizar compra</button>
               </CheckoutShell>
@@ -371,7 +415,7 @@ export function CheckoutPage() {
                     <input 
                       placeholder="Escribe la dirección de tu casa (Ej: Av. Balta 123)" 
                       value={shippingAddress} 
-                      onChange={(e) => setShippingAddress(e.target.value)} 
+                      onChange={(e) => { setShippingAddress(e.target.value); setShippingPoint(null); }}
                       required 
                       style={{ paddingLeft: "32px", width: "100%" }}
                     />
@@ -415,8 +459,8 @@ export function CheckoutPage() {
                       zIndex: 1
                     }} 
                   />
-                  <span style={{ fontSize: "10px", color: "#9ca3af", marginTop: "4px", display: "block" }}>
-                    💡 Puedes arrastrar el marcador azul o hacer clic en cualquier punto para corregir la ubicación exacta de tu casa.
+                  <span style={{ fontSize: "11px", color: "#64748b", marginTop: "6px", display: "block" }}>
+                    Puedes arrastrar el marcador o hacer clic en cualquier punto del mapa para ajustar tu ubicación exacta.
                   </span>
                 </div>
                 
@@ -425,14 +469,19 @@ export function CheckoutPage() {
                 <p style={{ margin: "14px 0" }}>Pago seleccionado: <strong style={{ color: "#e31a22" }}>{payment.toUpperCase()}</strong></p>
                 {payment === "tarjeta" && (
                   <div style={{ background: "#f1f5f9", padding: "10px", borderRadius: "8px", marginBottom: "14px", fontSize: "14px" }}>
-                    Tarjeta: <strong>•••• •••• •••• {useSavedCard ? JSON.parse(localStorage.getItem(`perunec_user_card_${user.id}`))?.cardNumber?.slice(-4) : cardDetails.cardNumber.slice(-4)}</strong>
+                    Tarjeta: <strong>•••• •••• •••• {useSavedCard && savedCard ? savedCard.lastFour : cardDetails.cardNumber.replace(/\D/g, "").slice(-4)}</strong>
                   </div>
                 )}
                 <div style={{ borderTop: "1px solid #e1e6ef", padding: "10px 0", marginBottom: "14px" }}>
                   <strong>Hardware a adquirir:</strong>
                   {items.map((item) => <p key={item.productId} style={{ margin: "6px 0", fontSize: "14px" }}>{item.quantity} x {item.product.name}</p>)}
                 </div>
-                <button className="primary wide" disabled={!shippingAddress.trim()} onClick={submitOrder}>Confirmar y Pagar</button>
+                <button type="button" className="btn-secondary wide" style={{ marginBottom: "10px" }} onClick={confirmMapPoint}>
+                  {shippingPoint
+                    ? `Punto confirmado (${shippingPoint.shippingLatitude.toFixed(5)}, ${shippingPoint.shippingLongitude.toFixed(5)})`
+                    : "Usar este punto de entrega"}
+                </button>
+                <button className="primary wide" disabled={!shippingAddress.trim() || !shippingPoint} onClick={submitOrder}>Confirmar y Pagar</button>
               </CheckoutShell>
             )}
             {step === 4 && (
@@ -440,18 +489,29 @@ export function CheckoutPage() {
                 <div className="success-icon"><Check /></div>
                 <h1>¡Tu compra fue exitosa, {user.firstName}!</h1>
                 {order?.receiptCode ? (
-                  <p style={{ fontSize: "16px", margin: "6px 0" }}>Código de Pedido: <strong>{order.receiptCode}</strong></p>
+                  <p style={{ fontSize: "16px", margin: "6px 0" }}>Código de Boleta: <strong>{order.receiptCode}</strong></p>
                 ) : (
                   <p>Número de Pedido: <strong>#{order?.id}</strong></p>
                 )}
                 <p>Entrega estimada: <strong>{order?.estimatedDelivery?.slice(0, 10)}</strong></p>
-                <button className="primary" onClick={() => navigate("/mi-cuenta/pedidos")}>Ver mis pedidos</button>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px", marginTop: "14px" }}>
+                  <button type="button" className="btn-secondary" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }} onClick={() => setShowReceipt(true)}>
+                    <FileText size={16} />
+                    <span>Ver boleta</span>
+                  </button>
+                  <button type="button" className="btn-secondary" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }} onClick={() => order && downloadOrderReceiptPdf(order)}>
+                    <Download size={16} />
+                    <span>Descargar PDF</span>
+                  </button>
+                  <button className="primary" onClick={() => navigate("/mi-cuenta/pedidos")}>Ver mis pedidos</button>
+                </div>
                 <button onClick={() => navigate("/")} style={{ border: "1px solid #d8dee8", borderRadius: "8px", padding: "10px 18px", marginTop: "10px" }}>Seguir comprando</button>
               </section>
             )}
           </>
         )}
       </main>
+      <ReceiptModal order={showReceipt ? order : null} onClose={() => setShowReceipt(false)} />
     </>
   );
 }

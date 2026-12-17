@@ -63,7 +63,8 @@ public class SecurityConfig {
                                 "/api/products/*",
                                 "/api/categories",
                                 "/api/brands",
-                                "/api/public/carousel"
+                                "/api/public/carousel",
+                                "/api/ubicaciones/**"
                         )
                         .permitAll()
 

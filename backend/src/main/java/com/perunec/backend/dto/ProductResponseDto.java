@@ -30,6 +30,7 @@ public class ProductResponseDto {
     private Integer discountPercent;
     private Boolean freeShipping;
     private java.math.BigDecimal shippingCost;
+    private Boolean requiresSerial;
     private List<ProductImageDto> images;
 
     public ProductResponseDto(
@@ -59,6 +60,39 @@ public class ProductResponseDto {
             java.math.BigDecimal shippingCost,
             List<ProductImageDto> images
     ) {
+        this(id, name, description, sku, factoryCode, imageUrl, salePrice, costPrice, stock, minimumStock,
+                categoryId, categoryName, brandId, brandName, supplierId, supplierName, active, createdAt, updatedAt,
+                badges, regularPrice, discountPercent, freeShipping, shippingCost, false, images);
+    }
+
+    public ProductResponseDto(
+            Long id,
+            String name,
+            String description,
+            String sku,
+            String factoryCode,
+            String imageUrl,
+            BigDecimal salePrice,
+            BigDecimal costPrice,
+            Integer stock,
+            Integer minimumStock,
+            Long categoryId,
+            String categoryName,
+            Long brandId,
+            String brandName,
+            Long supplierId,
+            String supplierName,
+            Boolean active,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt,
+            List<String> badges,
+            BigDecimal regularPrice,
+            Integer discountPercent,
+            Boolean freeShipping,
+            java.math.BigDecimal shippingCost,
+            Boolean requiresSerial,
+            List<ProductImageDto> images
+    ) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -83,6 +117,7 @@ public class ProductResponseDto {
         this.discountPercent = discountPercent;
         this.freeShipping = freeShipping;
         this.shippingCost = shippingCost;
+        this.requiresSerial = requiresSerial;
         this.images = images;
     }
 
@@ -188,6 +223,14 @@ public class ProductResponseDto {
 
     public void setShippingCost(java.math.BigDecimal shippingCost) {
         this.shippingCost = shippingCost;
+    }
+
+    public Boolean getRequiresSerial() {
+        return requiresSerial;
+    }
+
+    public void setRequiresSerial(Boolean requiresSerial) {
+        this.requiresSerial = requiresSerial;
     }
 
     public List<ProductImageDto> getImages() {

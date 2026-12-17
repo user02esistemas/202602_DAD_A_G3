@@ -121,6 +121,12 @@ public class Product {
     private java.math.BigDecimal shippingCost = java.math.BigDecimal.ZERO;
 
     @Column(
+            name = "requires_serial",
+            nullable = false
+    )
+    private Boolean requiresSerial = true;
+
+    @Column(
             name = "created_at",
             nullable = false
     )
@@ -304,5 +310,24 @@ public class Product {
 
     public void setShippingCost(java.math.BigDecimal shippingCost) {
         this.shippingCost = shippingCost;
+    }
+
+    public Boolean getRequiresSerial() {
+        return requiresSerial;
+    }
+
+    public void setRequiresSerial(Boolean requiresSerial) {
+        this.requiresSerial = requiresSerial != null ? requiresSerial : false;
+    }
+
+    @Transient
+    public BigDecimal getEffectiveSalePrice() {
+        BigDecimal base = salePrice != null ? salePrice : BigDecimal.ZERO;
+        if (discountPercent != null && discountPercent > 0 && discountPercent < 100) {
+            return base
+                    .multiply(BigDecimal.valueOf(100 - discountPercent))
+                    .divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+        }
+        return base;
     }
 }

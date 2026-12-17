@@ -37,9 +37,10 @@ public class ClaimController {
     ) {
         String status = body.get("status");
         String resolution = body.get("resolution");
+        String unitAction = body.get("unitAction");
         if (status == null || status.isBlank()) {
             throw new IllegalArgumentException("El estado es obligatorio");
         }
-        return service.updateClaimStatus(id, status.trim().toUpperCase(), resolution);
+        return service.updateClaimStatus(id, status.trim().toUpperCase(), resolution, unitAction);
     }
 }

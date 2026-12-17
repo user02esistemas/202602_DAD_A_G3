@@ -14,6 +14,12 @@ public class ClaimResponseDto {
     private String status;
     private String resolution;
     private LocalDateTime createdAt;
+    private Long productUnitId;
+    private String serialNumber;
+    private String unitStatus;
+    private Long supplierOrderId;
+    private String supplierName;
+    private LocalDateTime supplierOrderDate;
 
     public ClaimResponseDto(
             Long id,
@@ -27,6 +33,28 @@ public class ClaimResponseDto {
             String resolution,
             LocalDateTime createdAt
     ) {
+        this(id, saleId, receiptCode, clientName, clientDocument, productSku, reason, status, resolution, createdAt,
+                null, null, null, null, null, null);
+    }
+
+    public ClaimResponseDto(
+            Long id,
+            Long saleId,
+            String receiptCode,
+            String clientName,
+            String clientDocument,
+            String productSku,
+            String reason,
+            String status,
+            String resolution,
+            LocalDateTime createdAt,
+            Long productUnitId,
+            String serialNumber,
+            String unitStatus,
+            Long supplierOrderId,
+            String supplierName,
+            LocalDateTime supplierOrderDate
+    ) {
         this.id = id;
         this.saleId = saleId;
         this.receiptCode = receiptCode;
@@ -37,6 +65,12 @@ public class ClaimResponseDto {
         this.status = status;
         this.resolution = resolution;
         this.createdAt = createdAt;
+        this.productUnitId = productUnitId;
+        this.serialNumber = serialNumber;
+        this.unitStatus = unitStatus;
+        this.supplierOrderId = supplierOrderId;
+        this.supplierName = supplierName;
+        this.supplierOrderDate = supplierOrderDate;
     }
 
     public Long getId() {
@@ -77,5 +111,29 @@ public class ClaimResponseDto {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public Long getProductUnitId() {
+        return productUnitId;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public String getUnitStatus() {
+        return unitStatus;
+    }
+
+    public Long getSupplierOrderId() {
+        return supplierOrderId;
+    }
+
+    public String getSupplierName() {
+        return supplierName;
+    }
+
+    public LocalDateTime getSupplierOrderDate() {
+        return supplierOrderDate;
     }
 }

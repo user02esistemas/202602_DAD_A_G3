@@ -13,6 +13,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import { getClaims, updateClaimStatus, getSales, sendReceiptEmail } from "@/services/saleService";
+import { getAllOrders } from "@/services/orderService";
 import { useAuth } from "@/contexts/AuthContext";
 
 const formatPrice = (value) => {
@@ -44,17 +45,21 @@ function ClaimsPage() {
   // Resolution Modal State (for Admin)
   const [resolvingClaimId, setResolvingClaimId] = useState(null);
   const [selectedResolution, setSelectedResolution] = useState("Devolución de dinero");
+  const [unitAction, setUnitAction] = useState("SUPPLIER_RMA");
+  const resolvingClaim = claims.find((c) => c.id === resolvingClaimId) || null;
 
   const loadData = async () => {
     setLoading(true);
     setError("");
     try {
-      const [claimsData, salesData] = await Promise.all([
+      const [claimsData, salesData, ordersData] = await Promise.all([
         getClaims(),
-        getSales()
+        getSales(),
+        getAllOrders().catch(() => [])
       ]);
       setClaims(claimsData || []);
-      setSales(salesData || []);
+      const combined = [...(salesData || []), ...(ordersData || []).map((o) => ({ ...o, documentType: o.documentType || "BOLETA" }))];
+      setSales(combined);
     } catch (err) {
       console.error(err);
       setError("Error al cargar la información de reclamos.");
@@ -70,6 +75,7 @@ function ClaimsPage() {
   const handleOpenResolveModal = (claimId) => {
     setResolvingClaimId(claimId);
     setSelectedResolution("Devolución de dinero");
+    setUnitAction("SUPPLIER_RMA");
   };
 
   const handleCloseResolveModal = () => {
@@ -78,9 +84,17 @@ function ClaimsPage() {
 
   const handleApproveClaim = async () => {
     if (!resolvingClaimId) return;
+    const effectiveUnitAction = resolvingClaim?.serialNumber ? unitAction : null;
     try {
-      const updated = await updateClaimStatus(resolvingClaimId, "APROBADO", selectedResolution);
-      setClaims(prev => prev.map(c => c.id === resolvingClaimId ? { ...c, status: updated.status, resolution: updated.resolution } : c));
+      const updated = await updateClaimStatus(
+        resolvingClaimId,
+        "APROBADO",
+        selectedResolution,
+        effectiveUnitAction
+      );
+      setClaims((prev) =>
+        prev.map((c) => (c.id === resolvingClaimId ? { ...c, ...updated } : c))
+      );
       handleCloseResolveModal();
     } catch (err) {
       console.error(err);
@@ -196,6 +210,9 @@ function ClaimsPage() {
         c.receiptCode?.toLowerCase().includes(term) ||
         c.clientName?.toLowerCase().includes(term) ||
         c.clientDocument?.toLowerCase().includes(term) ||
+        c.productSku?.toLowerCase().includes(term) ||
+        c.serialNumber?.toLowerCase().includes(term) ||
+        c.supplierName?.toLowerCase().includes(term) ||
         c.reason?.toLowerCase().includes(term) ||
         c.saleId?.toString() === term
       );
@@ -305,10 +322,26 @@ function ClaimsPage() {
                       </td>
                       <td className="py-3 px-3 text-slate-650 font-medium leading-relaxed">
                         {claim.productSku ? (
-                          <div className="mb-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
                             <span className="inline-flex items-center rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-100">
                               SKU: {claim.productSku}
                             </span>
+                            {claim.serialNumber && (
+                              <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-mono font-bold text-indigo-700 border border-indigo-200">
+                                S/N: {claim.serialNumber}
+                              </span>
+                            )}
+                            {claim.supplierName && (
+                              <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
+                                Prov: {claim.supplierName}
+                                {claim.supplierOrderId ? ` (ORD-${String(claim.supplierOrderId).padStart(6, "0")})` : ""}
+                              </span>
+                            )}
+                            {claim.unitStatus && (
+                              <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                                {claim.unitStatus}
+                              </span>
+                            )}
                           </div>
                         ) : (
                           <div className="mb-1">
@@ -481,6 +514,11 @@ function ClaimsPage() {
                                 SKU: {item.sku}
                               </span>
                             )}
+                            {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                              <span className="text-[10px] text-indigo-700 font-mono font-semibold block">
+                                S/N: {item.serialNumbers.join(", ")}
+                              </span>
+                            )}
                           </span>
                           <span className="w-12 text-center text-slate-500 font-bold">{item.quantity}</span>
                           <span className="w-16 text-right text-slate-550">S/ {item.unitPrice.toFixed(2)}</span>
@@ -491,6 +529,12 @@ function ClaimsPage() {
                   </div>
 
                   <div className="space-y-1.5 text-xs text-slate-600 flex flex-col items-end">
+                    {Number(selectedSale.shippingCost || 0) > 0 && (
+                      <div className="flex justify-between w-48 font-semibold">
+                        <span>Costo de Envío:</span>
+                        <span>S/ {Number(selectedSale.shippingCost).toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between w-48 font-semibold">
                       <span>Op. Gravada:</span>
                       <span>S/ {(selectedSale.totalAmount / 1.18).toFixed(2)}</span>
@@ -625,6 +669,67 @@ function ClaimsPage() {
                     </label>
                   ))}
                 </div>
+
+                {resolvingClaim?.serialNumber && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 text-[11px] text-indigo-900 space-y-0.5">
+                      <div>
+                        <strong>Unidad S/N:</strong> <span className="font-mono">{resolvingClaim.serialNumber}</span>
+                      </div>
+                      {resolvingClaim.supplierName && (
+                        <div>
+                          <strong>Proveedor de origen:</strong> {resolvingClaim.supplierName}
+                          {resolvingClaim.supplierOrderId
+                            ? ` (ORD-${String(resolvingClaim.supplierOrderId).padStart(6, "0")})`
+                            : ""}
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Acción sobre la unidad física (S/N)
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {[
+                        {
+                          value: "SUPPLIER_RMA",
+                          label: "Enviar a garantía del proveedor (RMA)",
+                          desc: "Marca el S/N como EN_GARANTIA_PROVEEDOR para reclamo al proveedor.",
+                        },
+                        {
+                          value: "DAMAGED",
+                          label: "Marcar unidad como dañada / baja",
+                          desc: "Registra el S/N como DANADO sin regresar al stock vendible.",
+                        },
+                        {
+                          value: "RESTOCK",
+                          label: "Reingresar al stock disponible",
+                          desc: "Marca el S/N como DISPONIBLE y suma +1 unidad vendible.",
+                        },
+                      ].map((act) => (
+                        <label
+                          key={act.value}
+                          className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
+                            unitAction === act.value
+                              ? "border-indigo-500 bg-indigo-50/50 text-indigo-950"
+                              : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="unitAction"
+                            checked={unitAction === act.value}
+                            onChange={() => setUnitAction(act.value)}
+                            className="mt-0.5 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                          />
+                          <div>
+                            <div className="font-bold text-xs">{act.label}</div>
+                            <div className="text-[10px] text-slate-500">{act.desc}</div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-3 pt-2">

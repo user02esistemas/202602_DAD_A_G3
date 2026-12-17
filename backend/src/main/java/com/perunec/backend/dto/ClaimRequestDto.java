@@ -10,6 +10,8 @@ public class ClaimRequestDto {
 
     private String productSku;
 
+    private String serialNumber;
+
     @NotBlank(message = "El motivo del reclamo es obligatorio")
     private String reason;
 
@@ -30,6 +32,14 @@ public class ClaimRequestDto {
 
     public void setProductSku(String productSku) {
         this.productSku = productSku;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public void setSerialNumber(String serialNumber) {
+        this.serialNumber = serialNumber;
     }
 
     public String getReason() {

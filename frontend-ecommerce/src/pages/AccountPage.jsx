@@ -23,40 +23,59 @@ export function AccountPage() {
   const [expiryMonth, setExpiryMonth] = useState("");
   const [expiryYear, setExpiryYear] = useState("");
   const [isEditingCard, setIsEditingCard] = useState(false);
+  const [cardBusy, setCardBusy] = useState(false);
+
+  const showToast = (msg) => {
+    setSaveMessage(msg);
+    window.setTimeout(() => setSaveMessage(""), 4000);
+  };
 
   useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem(`perunec_user_card_${user.id}`);
-      if (saved) {
-        try {
-          setSavedCard(JSON.parse(saved));
-        } catch (e) {
-          console.error(e);
-        }
-      }
-    }
+    if (!user) return;
+    localStorage.removeItem(`perunec_user_card_${user.id}`);
+    api.get("/mi-cuenta")
+      .then(({ data }) => {
+        setSavedCard(data?.card || null);
+      })
+      .catch(() => {
+        setSavedCard(null);
+      });
   }, [user]);
 
   useEffect(() => {
     if (expiryMonth && expiryYear) {
-      setNewCard(prev => ({ ...prev, expiry: `${expiryMonth}/${expiryYear}` }));
+      setNewCard((prev) => ({ ...prev, expiry: `${expiryMonth}/${expiryYear}` }));
     } else {
-      setNewCard(prev => ({ ...prev, expiry: "" }));
+      setNewCard((prev) => ({ ...prev, expiry: "" }));
     }
   }, [expiryMonth, expiryYear]);
 
-  const handleDeleteCard = () => {
-    localStorage.removeItem(`perunec_user_card_${user.id}`);
-    setSavedCard(null);
-    setIsEditingCard(false);
+  const handleDeleteCard = async () => {
+    setCardBusy(true);
+    try {
+      const { data } = await api.delete("/mi-cuenta/tarjeta-demo");
+      setSavedCard(data?.card || null);
+      setIsEditingCard(false);
+      showToast("Tarjeta eliminada con éxito.");
+    } catch (err) {
+      showToast(err.response?.data?.message || "No se pudo eliminar la tarjeta.");
+    } finally {
+      setCardBusy(false);
+    }
   };
 
   const handleEditCardClick = () => {
     if (savedCard) {
-      setNewCard(savedCard);
-      const [m, y] = savedCard.expiry.split("/");
-      setExpiryMonth(m || "");
-      setExpiryYear(y || "");
+      const m = String(savedCard.expiryMonth || "").padStart(2, "0");
+      const y = String((savedCard.expiryYear || 2026) % 100).padStart(2, "0");
+      setNewCard({
+        cardNumber: "",
+        expiry: `${m}/${y}`,
+        cvv: "",
+        cardholder: savedCard.holder || "",
+      });
+      setExpiryMonth(m);
+      setExpiryYear(y);
       setIsEditingCard(true);
     }
   };
@@ -71,42 +90,60 @@ export function AccountPage() {
   const handleCardNumberChange = (e) => {
     const raw = e.target.value.replace(/\D/g, "").slice(0, 16);
     const formatted = raw.replace(/(\d{4})(?=\d)/g, "$1 ");
-    setNewCard(prev => ({ ...prev, cardNumber: formatted }));
+    setNewCard((prev) => ({ ...prev, cardNumber: formatted }));
   };
 
   const handleCvvChange = (e) => {
     const raw = e.target.value.replace(/\D/g, "").slice(0, 4);
-    setNewCard(prev => ({ ...prev, cvv: raw }));
+    setNewCard((prev) => ({ ...prev, cvv: raw }));
   };
 
   const handleHolderChange = (e) => {
-    setNewCard(prev => ({ ...prev, cardholder: e.target.value }));
+    setNewCard((prev) => ({ ...prev, cardholder: e.target.value }));
   };
 
-  const handleSaveCardFromProfile = (e) => {
+  const handleSaveCardFromProfile = async (e) => {
     e.preventDefault();
-    if (!newCard.cardNumber || !newCard.expiry || !newCard.cvv || !newCard.cardholder) {
-      alert("Por favor completa todos los campos de la tarjeta.");
+    const digits = newCard.cardNumber.replace(/\D/g, "");
+    const hasNewNumber = digits.length > 0;
+    if (!newCard.cardholder.trim() || !expiryMonth || !expiryYear) {
+      showToast("Completa el titular y el vencimiento de la tarjeta.");
       return;
     }
-    if (newCard.cardNumber.replace(/\s/g, "").length < 16) {
-      alert("El número de tarjeta debe tener 16 dígitos.");
+    if (!isEditingCard || hasNewNumber) {
+      if (digits.length < 16) {
+        showToast("El número de tarjeta debe tener 16 dígitos.");
+        return;
+      }
+      if (newCard.cvv.length < 3) {
+        showToast("El CVV debe tener al menos 3 dígitos.");
+        return;
+      }
+    }
+    const lastFour = hasNewNumber ? digits.slice(-4) : savedCard?.lastFour;
+    if (!lastFour || !/^\d{4}$/.test(lastFour)) {
+      showToast("Ingresa los dígitos válidos de la tarjeta.");
       return;
     }
-    if (newCard.expiry.length < 5) {
-      alert("La fecha de vencimiento debe tener formato MM/AA.");
-      return;
+    setCardBusy(true);
+    try {
+      const { data } = await api.put("/mi-cuenta/tarjeta-demo", {
+        holder: newCard.cardholder.trim(),
+        lastFour,
+        expiryMonth: Number(expiryMonth),
+        expiryYear: 2000 + Number(expiryYear),
+      });
+      setSavedCard(data?.card || null);
+      setNewCard({ cardNumber: "", expiry: "", cvv: "", cardholder: "" });
+      setExpiryMonth("");
+      setExpiryYear("");
+      setIsEditingCard(false);
+      showToast("Tarjeta guardada con éxito.");
+    } catch (err) {
+      showToast(err.response?.data?.message || "No se pudo guardar la tarjeta.");
+    } finally {
+      setCardBusy(false);
     }
-    if (newCard.cvv.length < 3) {
-      alert("El CVV debe tener al menos 3 dígitos.");
-      return;
-    }
-    localStorage.setItem(`perunec_user_card_${user.id}`, JSON.stringify(newCard));
-    setSavedCard(newCard);
-    setNewCard({ cardNumber: "", expiry: "", cvv: "", cardholder: "" });
-    setExpiryMonth("");
-    setExpiryYear("");
-    setIsEditingCard(false);
   };
 
   const isOrders = location.pathname.includes("pedidos") || location.pathname === "/mi-cuenta/pedidos";
@@ -219,23 +256,23 @@ export function AccountPage() {
               {savedCard && !isEditingCard ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                   <div className="payment-card-visual" style={{ margin: "10px 0" }}>
-                    <div className="payment-card-brand">
-                      {savedCard.cardNumber.startsWith("4") ? "VISA" : savedCard.cardNumber.startsWith("5") ? "MASTERCARD" : "TARJETA"}
-                    </div>
+                    <div className="payment-card-brand">TARJETA</div>
                     <div className="payment-card-chip" />
                     <div className="payment-card-number">
-                      •••• •••• •••• {savedCard.cardNumber.slice(-4)}
+                      •••• •••• •••• {savedCard.lastFour}
                     </div>
                     <div className="payment-card-footer">
-                      <div className="payment-card-holder">{savedCard.cardholder}</div>
-                      <div className="payment-card-expiry">{savedCard.expiry}</div>
+                      <div className="payment-card-holder">{savedCard.holder}</div>
+                      <div className="payment-card-expiry">
+                        {String(savedCard.expiryMonth || "").padStart(2, "0")}/{String((savedCard.expiryYear || 2026) % 100).padStart(2, "0")}
+                      </div>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "10px" }}>
-                    <button type="button" className="btn-secondary" style={{ flex: 1 }} onClick={handleEditCardClick}>
+                    <button type="button" className="btn-secondary" style={{ flex: 1 }} disabled={cardBusy} onClick={handleEditCardClick}>
                       Editar Tarjeta
                     </button>
-                    <button type="button" className="btn-secondary" style={{ borderColor: "#ef4444", color: "#ef4444", flex: 1 }} onClick={handleDeleteCard}>
+                    <button type="button" className="btn-secondary" style={{ borderColor: "#ef4444", color: "#ef4444", flex: 1 }} disabled={cardBusy} onClick={handleDeleteCard}>
                       Eliminar Tarjeta
                     </button>
                   </div>
@@ -243,37 +280,41 @@ export function AccountPage() {
               ) : (
                 <div style={{ marginTop: "10px" }}>
                   <p style={{ color: "#64748b", fontSize: "14px", marginBottom: "14px" }}>
-                    {isEditingCard ? "Edita los datos de tu tarjeta guardada:" : "No tienes tarjetas guardadas en tu perfil. Puedes registrar una a continuación:"}
+                    {isEditingCard
+                      ? "Edita los datos de tu tarjeta guardada:"
+                      : "Aún no tienes una tarjeta vinculada (opcional). Puedes agregar una para tus compras:"}
                   </p>
-                  <input 
-                    placeholder="Número de tarjeta (16 dígitos)" 
+                  <input
+                    placeholder={isEditingCard
+                      ? `Número de tarjeta (actual •••• ${savedCard?.lastFour || ""})`
+                      : "Número de tarjeta (16 dígitos)"}
                     value={newCard.cardNumber}
                     onChange={handleCardNumberChange}
                     maxLength="19"
                   />
                   <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                    <select 
-                      value={expiryMonth} 
+                    <select
+                      value={expiryMonth}
                       onChange={(e) => setExpiryMonth(e.target.value)}
                       style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
                     >
                       <option value="">Mes</option>
-                      {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map(m => (
+                      {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => (
                         <option key={m} value={m}>{m}</option>
                       ))}
                     </select>
-                    <select 
-                      value={expiryYear} 
+                    <select
+                      value={expiryYear}
                       onChange={(e) => setExpiryYear(e.target.value)}
                       style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
                     >
                       <option value="">Año</option>
-                      {Array.from({ length: 15 }, (_, i) => String(26 + i)).map(y => (
+                      {Array.from({ length: 15 }, (_, i) => String(26 + i)).map((y) => (
                         <option key={y} value={y}>{y}</option>
                       ))}
                     </select>
-                    <input 
-                      placeholder="CVV (3 dígitos)" 
+                    <input
+                      placeholder={isEditingCard ? "CVV (opcional)" : "CVV (3 dígitos)"}
                       value={newCard.cvv}
                       onChange={handleCvvChange}
                       maxLength="4"
@@ -281,25 +322,27 @@ export function AccountPage() {
                       style={{ flex: 1, margin: "8px 0" }}
                     />
                   </div>
-                  <input 
-                    placeholder="Nombre del titular" 
+                  <input
+                    placeholder="Nombre del titular"
                     value={newCard.cardholder}
                     onChange={handleHolderChange}
                   />
                   <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-                    <button 
-                      type="button" 
-                      className="btn-secondary" 
-                      style={{ flex: 2, background: "#111827", color: "#fff" }} 
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ flex: 2, background: "#111827", color: "#fff" }}
+                      disabled={cardBusy}
                       onClick={handleSaveCardFromProfile}
                     >
-                      {isEditingCard ? "Guardar Cambios" : "Agregar Tarjeta"}
+                      {cardBusy ? "Guardando..." : isEditingCard ? "Guardar Cambios" : "Agregar Tarjeta"}
                     </button>
                     {isEditingCard && (
-                      <button 
-                        type="button" 
-                        className="btn-secondary" 
-                        style={{ flex: 1 }} 
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ flex: 1 }}
+                        disabled={cardBusy}
                         onClick={handleCancelEditCard}
                       >
                         Cancelar

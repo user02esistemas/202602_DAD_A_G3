@@ -13,6 +13,25 @@ public class OrderResponseDto {
     private String status;
     private String shippingCity;
     private String shippingAddress;
+    private Double shippingLatitude;
+    private Double shippingLongitude;
+    private String demoCardId;
+    private String demoCardLastFour;
+    private String documentType;
+
+    public String getDemoCardLastFour() { return demoCardLastFour; }
+    public void setDemoCardLastFour(String value) { demoCardLastFour = value; }
+    public String getDocumentType() { return documentType; }
+    public void setDocumentType(String value) { documentType = value; }
+
+    public Double getShippingLatitude() { return shippingLatitude; }
+    public void setShippingLatitude(Double value) { shippingLatitude = value; }
+    public Double getShippingLongitude() { return shippingLongitude; }
+    public void setShippingLongitude(Double value) { shippingLongitude = value; }
+    public String getDemoCardId() { return demoCardId; }
+    public void setDemoCardId(String value) { demoCardId = value; }
+
+
     private BigDecimal shippingCost;
     private LocalDateTime saleDate;
     private LocalDateTime estimatedDelivery;

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Plus, Search, Filter, AlertTriangle, ArrowUpDown } from "lucide-react";
+import { Plus, Search, Barcode, ArrowUpDown, X } from "lucide-react";
 
 import PageHeader from "@/components/common/PageHeader";
 import ProductsTable from "@/components/Products/ProductsTable";
@@ -14,9 +14,11 @@ import {
   activateProduct,
   createProduct,
   deactivateProduct,
+  getProduct,
   getProducts,
   updateProduct,
 } from "@/services/productService";
+import { lookupSerial } from "@/services/productUnitService";
 import Pagination from "@/components/common/Pagination";
 
 const initialForm = {
@@ -34,6 +36,8 @@ const initialForm = {
   discountPercent: 0,
   freeShipping: false,
   shippingCost: 0,
+  requiresSerial: true,
+  initialSerialNumbersText: "",
 };
 
 const getErrorMessage = (error, fallback) => {
@@ -70,6 +74,10 @@ function ProductsPage() {
   const [searchQuery, setSearchQuery] = useState(
     () => sessionStorage.getItem("products_searchQuery") || ""
   );
+  const [serialQuery, setSerialQuery] = useState("");
+  const [serialLookupResult, setSerialLookupResult] = useState(null);
+  const [serialLookupError, setSerialLookupError] = useState("");
+  const [lookingUpSerial, setLookingUpSerial] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState(
     () => sessionStorage.getItem("products_categoryFilter") || "ALL"
   );
@@ -220,6 +228,8 @@ function ProductsPage() {
       discountPercent: product.discountPercent,
       freeShipping: product.freeShipping,
       shippingCost: product.shippingCost ?? 0,
+      requiresSerial: product.requiresSerial ?? true,
+      initialSerialNumbersText: "",
     });
     setImageFile(null);
     setAdditionalImageFiles([]);
@@ -247,6 +257,39 @@ function ProductsPage() {
     loadProducts();
   };
 
+  const handleRefreshSelectedProduct = async () => {
+    await loadProducts();
+    if (!selectedProductView) return;
+    try {
+      const fresh = await getProduct(selectedProductView.id);
+      setSelectedProductView(fresh);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSerialLookup = async (e) => {
+    e.preventDefault();
+    if (!serialQuery.trim()) return;
+    setLookingUpSerial(true);
+    setSerialLookupError("");
+    setSerialLookupResult(null);
+    try {
+      const unit = await lookupSerial(serialQuery.trim());
+      setSerialLookupResult(unit);
+    } catch (err) {
+      setSerialLookupError(err?.response?.data?.message || "Número de serie no encontrado.");
+    } finally {
+      setLookingUpSerial(false);
+    }
+  };
+
+  const handleActivate = (product) => {
+    setProductToChange(product);
+    setStatusMode("activate");
+    setConfirmError("");
+  };
+
   const handleDeactivate = (product) => {
     setProductToChange(product);
     setStatusMode("deactivate");
@@ -265,16 +308,15 @@ function ProductsPage() {
     setConfirmError("");
 
     try {
-      if (statusMode === "activate") {
-        await activateProduct(productToChange.id);
-      } else {
-        await deactivateProduct(productToChange.id);
-      }
+      const updated =
+        statusMode === "activate"
+          ? await activateProduct(productToChange.id)
+          : await deactivateProduct(productToChange.id);
 
       await loadProducts();
       // Si estamos en la vista de detalle y cambiamos el estado, actualizamos el producto en la vista
       if (selectedProductView && selectedProductView.id === productToChange.id) {
-        setSelectedProductView(prev => ({ ...prev, active: statusMode === "activate" }));
+        setSelectedProductView(updated || { ...selectedProductView, active: statusMode === "activate" });
       }
       setProductToChange(null);
     } catch (error) {
@@ -293,10 +335,33 @@ function ProductsPage() {
     setSaving(true);
     setFormError("");
 
+    const { initialSerialNumbersText, ...payloadForm } = form;
+    if (!selectedProduct && form.requiresSerial && Number(form.stock) > 0) {
+      const parsedSerials = String(initialSerialNumbersText || "")
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const expectedQty = Number(form.stock);
+      if (parsedSerials.length !== expectedQty) {
+        setFormError(
+          `Si registras stock inicial (${expectedQty}) con control de S/N activo, ingresa o genera los ${expectedQty} números de serie (ingresados: ${parsedSerials.length}), o crea el producto con stock 0.`
+        );
+        setSaving(false);
+        return;
+      }
+      const upperSet = new Set(parsedSerials.map((s) => s.toUpperCase()));
+      if (upperSet.size !== parsedSerials.length) {
+        setFormError("Hay números de serie iniciales duplicados. Cada unidad debe tener un S/N único.");
+        setSaving(false);
+        return;
+      }
+      payloadForm.initialSerialNumbers = parsedSerials;
+    }
+
     const data = new FormData();
     data.append(
       "data",
-      new Blob([JSON.stringify(form)], { type: "application/json" }),
+      new Blob([JSON.stringify(payloadForm)], { type: "application/json" }),
     );
 
     if (imageFile) {
@@ -383,11 +448,28 @@ function ProductsPage() {
       result = result.filter(p => !p.active);
     }
 
-    // 5. Ordenamiento alfabético
+    // 5. Ordenamiento (por defecto: activos primero y con stock disponible primero)
     if (sortOrder === "A-Z") {
       result.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     } else if (sortOrder === "Z-A") {
       result.sort((a, b) => (b.name || "").localeCompare(a.name || ""));
+    } else if (sortOrder === "STOCK-DESC") {
+      result.sort((a, b) => (b.stock || 0) - (a.stock || 0));
+    } else if (sortOrder === "STOCK-ASC") {
+      result.sort((a, b) => (a.stock || 0) - (b.stock || 0));
+    } else if (sortOrder === "INACTIVE-FIRST") {
+      result.sort(
+        (a, b) =>
+          Number(Boolean(a.active)) - Number(Boolean(b.active)) ||
+          (a.stock || 0) - (b.stock || 0)
+      );
+    } else {
+      result.sort(
+        (a, b) =>
+          Number(Boolean(b.active)) - Number(Boolean(a.active)) ||
+          Number((b.stock || 0) > 0) - Number((a.stock || 0) > 0) ||
+          (a.id || 0) - (b.id || 0)
+      );
     }
 
     return result;
@@ -507,11 +589,36 @@ function ProductsPage() {
                   onChange={(e) => { setSortOrder(e.target.value); setCurrentPage(0); }}
                   className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
                 >
-                  <option value="DEFAULT">Sin ordenar (Por defecto)</option>
+                  <option value="DEFAULT">Activos y con stock primero</option>
+                  <option value="STOCK-DESC">Mayor a menor stock</option>
+                  <option value="STOCK-ASC">Menor a mayor stock</option>
+                  <option value="INACTIVE-FIRST">Inactivos primero</option>
                   <option value="A-Z">Nombre (A - Z)</option>
                   <option value="Z-A">Nombre (Z - A)</option>
                 </select>
               </div>
+              {/* Buscador por Número de Serie (S/N) */}
+              <form onSubmit={handleSerialLookup} className="flex items-center gap-2">
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Barcode size={15} />
+                  </span>
+                  <input
+                    type="text"
+                    value={serialQuery}
+                    onChange={(e) => setSerialQuery(e.target.value)}
+                    placeholder="Rastrear S/N único..."
+                    className="w-44 pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={lookingUpSerial || !serialQuery.trim()}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  {lookingUpSerial ? "..." : "Rastrear"}
+                </button>
+              </form>
             </div>
 
             <button
@@ -521,6 +628,49 @@ function ProductsPage() {
             >
               <Plus size={18} />
               Nuevo producto
+            </button>
+          </div>
+        )}
+
+        {serialLookupError && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-center justify-between">
+            <span>{serialLookupError}</span>
+            <button type="button" onClick={() => setSerialLookupError("")}><X size={14} /></button>
+          </div>
+        )}
+
+        {serialLookupResult && (
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-slate-900 px-3 py-0.5 text-[11px] font-mono font-bold text-white">
+                  S/N: {serialLookupResult.serialNumber}
+                </span>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                  {serialLookupResult.status}
+                </span>
+                <span className="text-sm font-bold text-slate-900">
+                  {serialLookupResult.productName}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600">
+                <strong>Origen:</strong>{" "}
+                {serialLookupResult.supplierOrderId
+                  ? `${serialLookupResult.supplierName || "Proveedor"} · ORD-${String(serialLookupResult.supplierOrderId).padStart(6, "0")}`
+                  : serialLookupResult.notes || "Registro manual"}
+                {" · "}
+                <strong>Venta:</strong>{" "}
+                {serialLookupResult.saleId
+                  ? `${serialLookupResult.clientName || "Cliente"} (${serialLookupResult.receiptCode || `#${serialLookupResult.saleId}`})`
+                  : "Aún en almacén"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSerialLookupResult(null)}
+              className="self-start md:self-center text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+            >
+              Cerrar
             </button>
           </div>
         )}
@@ -542,7 +692,9 @@ function ProductsPage() {
               product={selectedProductView}
               onBack={handleBackToTable}
               onEdit={handleEdit}
+              onActivate={handleActivate}
               onDeactivate={handleDeactivate}
+              onRefreshProduct={handleRefreshSelectedProduct}
             />
           </motion.div>
         ) : (
@@ -551,6 +703,8 @@ function ProductsPage() {
               products={paginatedProducts}
               loading={loading}
               onViewDetails={handleViewDetails}
+              onActivate={handleActivate}
+              onDeactivate={handleDeactivate}
             />
             {totalPages > 1 && (
               <Pagination

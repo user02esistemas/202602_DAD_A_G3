@@ -1,5 +1,7 @@
 package com.perunec.backend.dto;
 
+import java.util.List;
+
 public class SupplierOrderItemResponseDto {
 
     private Long id;
@@ -11,6 +13,8 @@ public class SupplierOrderItemResponseDto {
     private Integer quantityRequested;
     private Integer quantityReceived;
     private String notes;
+    private Boolean requiresSerial;
+    private List<String> serialNumbers;
 
     public SupplierOrderItemResponseDto(
             Long id,
@@ -23,6 +27,23 @@ public class SupplierOrderItemResponseDto {
             Integer quantityReceived,
             String notes
     ) {
+        this(id, productId, productName, productSku, productFactoryCode, productImage,
+                quantityRequested, quantityReceived, notes, false, List.of());
+    }
+
+    public SupplierOrderItemResponseDto(
+            Long id,
+            Long productId,
+            String productName,
+            String productSku,
+            String productFactoryCode,
+            String productImage,
+            Integer quantityRequested,
+            Integer quantityReceived,
+            String notes,
+            Boolean requiresSerial,
+            List<String> serialNumbers
+    ) {
         this.id = id;
         this.productId = productId;
         this.productName = productName;
@@ -32,6 +53,8 @@ public class SupplierOrderItemResponseDto {
         this.quantityRequested = quantityRequested;
         this.quantityReceived = quantityReceived;
         this.notes = notes;
+        this.requiresSerial = requiresSerial;
+        this.serialNumbers = serialNumbers != null ? serialNumbers : List.of();
     }
 
     public Long getId() {
@@ -68,5 +91,13 @@ public class SupplierOrderItemResponseDto {
 
     public String getNotes() {
         return notes;
-      }
+    }
+
+    public Boolean getRequiresSerial() {
+        return requiresSerial;
+    }
+
+    public List<String> getSerialNumbers() {
+        return serialNumbers;
+    }
 }

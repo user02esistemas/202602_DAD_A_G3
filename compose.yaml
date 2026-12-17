@@ -1,0 +1,76 @@
+name: perunec
+
+services:
+  db:
+    image: postgres:18
+    command: ["postgres", "-c", "timezone=America/Lima"]
+    environment:
+      POSTGRES_DB: perunec_db
+      POSTGRES_USER: perunec
+      POSTGRES_PASSWORD: ${PERUNEC_DB_PASSWORD:-perunec-local-dev}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: America/Lima
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/perunec_db
+      SPRING_DATASOURCE_USERNAME: perunec
+      SPRING_DATASOURCE_PASSWORD: ${PERUNEC_DB_PASSWORD:-perunec-local-dev}
+      SPRING_JPA_SHOW_SQL: "false"
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: INFO
+      JWT_SECRET: ${PERUNEC_JWT_SECRET:-perunec-local-development-key-change-for-remote-environments}
+      BREVO_API_KEY: ${PERUNEC_BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${PERUNEC_BREVO_SENDER_EMAIL:-}
+      FILE_UPLOAD_DIR: /app/uploads/products
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8080/api/products/public"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+
+  sistema-interno:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        APP: frontend-sistemainterno
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:5173:5173"
+
+  ecommerce:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        APP: frontend-ecommerce
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:5174:5174"
+
+volumes:
+  postgres_data:

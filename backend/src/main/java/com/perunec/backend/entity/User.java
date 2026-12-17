@@ -43,6 +43,51 @@ public class User {
     )
     private String dni;
 
+    @Column(name = "saved_shipping_city", length = 80)
+    private String savedShippingCity;
+
+    @Column(name = "saved_shipping_address", length = 250)
+    private String savedShippingAddress;
+
+    @Column(name = "saved_demo_card", length = 20)
+    private String savedDemoCard;
+
+    @Column(name = "demo_card_holder", length = 80)
+    private String demoCardHolder;
+
+    @Column(name = "demo_card_last_four", length = 4)
+    private String demoCardLastFour;
+
+    @Column(name = "demo_card_expiry_month")
+    private Integer demoCardExpiryMonth;
+
+    @Column(name = "demo_card_expiry_year")
+    private Integer demoCardExpiryYear;
+
+    public String getDemoCardHolder() { return demoCardHolder; }
+    public void setDemoCardHolder(String value) { demoCardHolder = value; }
+    public String getDemoCardLastFour() { return demoCardLastFour; }
+    public void setDemoCardLastFour(String value) { demoCardLastFour = value; }
+    public Integer getDemoCardExpiryMonth() { return demoCardExpiryMonth; }
+    public void setDemoCardExpiryMonth(Integer value) { demoCardExpiryMonth = value; }
+    public Integer getDemoCardExpiryYear() { return demoCardExpiryYear; }
+    public void setDemoCardExpiryYear(Integer value) { demoCardExpiryYear = value; }
+
+
+    @Column(name = "google_subject", length = 255, unique = true)
+    private String googleSubject;
+
+    public String getGoogleSubject() { return googleSubject; }
+    public void setGoogleSubject(String value) { googleSubject = value; }
+
+    public String getSavedDemoCard() { return savedDemoCard; }
+    public void setSavedDemoCard(String value) { savedDemoCard = value; }
+
+    public String getSavedShippingCity() { return savedShippingCity; }
+    public void setSavedShippingCity(String value) { savedShippingCity = value; }
+    public String getSavedShippingAddress() { return savedShippingAddress; }
+    public void setSavedShippingAddress(String value) { savedShippingAddress = value; }
+
     @Column(
             name = "password_hash",
             nullable = false

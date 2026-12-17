@@ -1,30 +1,49 @@
 import React, { useState, useEffect, useRef } from "react";
-import { X, MapPin, Search } from "lucide-react";
+import { X, MapPin } from "lucide-react";
+import {
+  DEPARTMENTS,
+  defaultCoordsFor,
+  departmentForCity,
+  initLeafletIcons,
+  reverseAddressCoords,
+  searchAddressCoords,
+} from "../utils/geocoding";
+
+const COORDS_KEY = "perunec_delivery_coords";
+
+function readStoredCoords() {
+  try {
+    const raw = sessionStorage.getItem(COORDS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Number.isFinite(parsed?.lat) && Number.isFinite(parsed?.lng)) {
+      return [parsed.lat, parsed.lng];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
-  const [department, setDepartment] = useState(current === "Lima" ? "Lima" : "Lambayeque");
-  const provinces = department === "Lima" ? ["Lima", "Miraflores", "San Isidro"] : ["Chiclayo", "Lambayeque", "Ferreñafe"];
-  const [province, setProvince] = useState(current);
+  const initialCity = current || "Chiclayo";
+  const [department, setDepartment] = useState(() => departmentForCity(initialCity));
+  const provinces = DEPARTMENTS[department] || DEPARTMENTS.Lambayeque;
+  const [province, setProvince] = useState(() =>
+    provinces.includes(initialCity) ? initialCity : provinces[0]
+  );
   const [address, setAddress] = useState(() => sessionStorage.getItem("perunec_exact_address") || "");
+  const [coords, setCoords] = useState(() => readStoredCoords());
   const [searching, setSearching] = useState(false);
+  const [mapError, setMapError] = useState("");
   const mapRef = useRef(null);
   const markerRef = useRef(null);
 
   useEffect(() => {
-    // Ensure L is loaded
     if (!window.L) return;
+    initLeafletIcons();
 
-    // Fix icons
-    delete window.L.Icon.Default.prototype._getIconUrl;
-    window.L.Icon.Default.mergeOptions({
-      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
-    });
-
-    const defaultCoords = province === "Lima" || department === "Lima"
-      ? [-12.0464, -77.0428] 
-      : [-6.7719, -79.8441]; // Chiclayo
+    const initialPoint = coords || defaultCoordsFor(province || department);
 
     const timer = setTimeout(() => {
       const container = document.getElementById("modal-map");
@@ -34,51 +53,31 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
         mapRef.current.remove();
       }
 
-      const map = window.L.map("modal-map").setView(defaultCoords, 14);
+      const map = window.L.map("modal-map").setView(initialPoint, coords ? 16 : 14);
       mapRef.current = map;
 
       window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; OpenStreetMap'
+        attribution: "&copy; OpenStreetMap",
       }).addTo(map);
 
-      const marker = window.L.marker(defaultCoords, { draggable: true }).addTo(map);
+      const marker = window.L.marker(initialPoint, { draggable: true }).addTo(map);
       markerRef.current = marker;
 
       const reverseGeocode = async (lat, lng) => {
+        setCoords([lat, lng]);
+        setMapError("");
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-          const data = await res.json();
-          if (data && data.address) {
-            const addr = data.address;
-            
-            // Extract clean address parts
-            const road = addr.road || addr.pedestrian || addr.path || "";
-            const houseNumber = addr.house_number || "";
-            const neighborhood = addr.neighbourhood || addr.suburb || addr.residential || "";
-            const city = addr.city || addr.town || addr.village || addr.county || "";
-
-            // Auto-update province dropdown if detected
-            if (city.toLowerCase().includes("lima") || addr.state?.toLowerCase().includes("lima")) {
-              setDepartment("Lima");
-              setProvince("Lima");
-            } else if (city.toLowerCase().includes("chiclayo")) {
-              setDepartment("Lambayeque");
-              setProvince("Chiclayo");
-            }
-
-            const parts = [];
-            if (road) {
-              parts.push(road + (houseNumber ? " " + houseNumber : ""));
-            }
-            if (neighborhood) {
-              parts.push(neighborhood);
-            }
-            if (city) {
-              parts.push(city);
-            }
-
-            const formatted = parts.length > 0 ? parts.join(", ") : data.display_name;
-            setAddress(formatted);
+          const data = await reverseAddressCoords(lat, lng);
+          if (data?.address) {
+            setAddress(data.address);
+          }
+          const cityText = `${data?.city || ""} ${data?.state || ""}`.toLowerCase();
+          if (cityText.includes("lima")) {
+            setDepartment("Lima");
+            setProvince("Lima");
+          } else if (cityText.includes("chiclayo")) {
+            setDepartment("Lambayeque");
+            setProvince("Chiclayo");
           }
         } catch (e) {
           console.error(e);
@@ -110,31 +109,36 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
   const handleSearchAddress = async () => {
     if (!address.trim()) return;
     setSearching(true);
+    setMapError("");
     try {
-      const query = `${address.trim()}, ${province}, Peru`;
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-      const data = await res.json();
-      if (data && data.length > 0) {
-        const { lat, lon } = data[0];
-        const coords = [parseFloat(lat), parseFloat(lon)];
+      const matches = await searchAddressCoords(address, province);
+      if (matches.length > 0) {
+        const nextCoords = [matches[0].latitude, matches[0].longitude];
+        setCoords(nextCoords);
         if (mapRef.current) {
-          mapRef.current.setView(coords, 17);
+          mapRef.current.setView(nextCoords, 17);
         }
         if (markerRef.current) {
-          markerRef.current.setLatLng(coords);
+          markerRef.current.setLatLng(nextCoords);
         }
       } else {
-        alert("No se pudo localizar la dirección exacta en el mapa. Intenta marcarla manualmente haciendo clic en el mapa.");
+        setMapError("No se pudo localizar la dirección exacta. Marca el punto haciendo clic en el mapa.");
       }
     } catch (e) {
-      console.error(e);
+      setMapError(e.response?.data?.message || "No se pudo consultar la ubicación. Marca el punto en el mapa.");
     } finally {
       setSearching(false);
     }
   };
 
   const handleConfirm = () => {
-    onSelect(province, address);
+    const markerPos = markerRef.current?.getLatLng();
+    const finalCoords = markerPos
+      ? { lat: markerPos.lat, lng: markerPos.lng }
+      : coords
+      ? { lat: coords[0], lng: coords[1] }
+      : null;
+    onSelect(province, address.trim(), finalCoords);
   };
 
   return (
@@ -147,24 +151,38 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "12px" }}>
           <div>
             <span style={{ fontSize: "10px", fontWeight: "bold", color: "#6b7280", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>Departamento</span>
-            <select 
-              value={department} 
-              onChange={(event) => { 
+            <select
+              value={department}
+              onChange={(event) => {
                 const val = event.target.value;
-                setDepartment(val); 
-                setProvince(val === "Lima" ? "Lima" : "Chiclayo"); 
+                const nextProvinces = DEPARTMENTS[val] || DEPARTMENTS.Lambayeque;
+                const nextCity = nextProvinces[0];
+                setDepartment(val);
+                setProvince(nextCity);
+                const nextCenter = defaultCoordsFor(nextCity);
+                setCoords(nextCenter);
               }}
               style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #d1d5db" }}
             >
-              <option value="Lambayeque">Lambayeque</option>
-              <option value="Lima">Lima</option>
+              {Object.keys(DEPARTMENTS).map((dep) => (
+                <option key={dep} value={dep}>{dep}</option>
+              ))}
             </select>
           </div>
           <div>
             <span style={{ fontSize: "10px", fontWeight: "bold", color: "#6b7280", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>Provincia / Distrito</span>
-            <select 
-              value={province} 
-              onChange={(event) => setProvince(event.target.value)}
+            <select
+              value={province}
+              onChange={(event) => {
+                const nextCity = event.target.value;
+                setProvince(nextCity);
+                const nextCenter = defaultCoordsFor(nextCity);
+                setCoords(nextCenter);
+                if (mapRef.current && markerRef.current) {
+                  mapRef.current.setView(nextCenter, 14);
+                  markerRef.current.setLatLng(nextCenter);
+                }
+              }}
               style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #d1d5db" }}
             >
               {provinces.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -187,6 +205,7 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
               />
             </div>
             <button
+              type="button"
               onClick={handleSearchAddress}
               disabled={searching}
               style={{
@@ -197,7 +216,7 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
                 border: "1px solid #d8dee8",
                 background: "#f3f4f6",
                 cursor: "pointer",
-                whiteSpace: "nowrap"
+                whiteSpace: "nowrap",
               }}
             >
               {searching ? "Buscando..." : "Ubicar"}
@@ -215,12 +234,20 @@ export function LocationModal({ onClose, onSelect, current = "Chiclayo" }) {
               width: "100%",
               borderRadius: "10px",
               border: "1px solid #d1d5db",
-              zIndex: 1
+              zIndex: 1,
             }}
           />
+          {coords && (
+            <span style={{ fontSize: "11px", color: "#475569", display: "block", marginTop: "6px" }}>
+              Coordenadas: {coords[0].toFixed(6)}, {coords[1].toFixed(6)}
+            </span>
+          )}
+          {mapError && (
+            <p className="alert" style={{ marginTop: "8px", fontSize: "12px" }}>{mapError}</p>
+          )}
         </div>
 
-        <button className="primary" onClick={handleConfirm} style={{ width: "100%", py: "10px", fontWeight: "bold" }}>
+        <button className="primary" onClick={handleConfirm} style={{ width: "100%", padding: "10px", fontWeight: "bold" }}>
           Usar {province} y Confirmar Ubicación
         </button>
       </section>

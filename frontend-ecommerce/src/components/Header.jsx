@@ -10,6 +10,7 @@ import {
   User,
 } from "lucide-react";
 import api, { API_URL, imageUrl } from "../api";
+import perunecLogo from "../assets/perunec-logo.png";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { fallbackImage, money } from "../utils/format";
@@ -56,7 +57,9 @@ export function Header({ checkout = false }) {
   if (checkout) {
     return (
       <header className="navbar checkout-nav">
-        <div onClick={handleLogoClick} className="brand" style={{ cursor: "pointer" }}>PeruNec</div>
+        <button type="button" onClick={handleLogoClick} className="brand" aria-label="PeruNec">
+          <img src={perunecLogo} alt="PeruNec" className="brand-logo" />
+        </button>
         <div className="secure"><ShieldCheck size={18} /> Pago 100% Seguro</div>
       </header>
     );
@@ -65,7 +68,9 @@ export function Header({ checkout = false }) {
   return (
     <header className="navbar">
       <button className="icon-btn" onClick={() => setDrawer(true)} aria-label="menu"><Menu /></button>
-      <div onClick={handleLogoClick} className="brand" style={{ cursor: "pointer" }}>PeruNec</div>
+      <button type="button" onClick={handleLogoClick} className="brand" aria-label="PeruNec">
+        <img src={perunecLogo} alt="PeruNec" className="brand-logo" />
+      </button>
       <button className="location-pill" onClick={() => setLocationModal(true)}>
         <MapPin size={18} />
         <span>{delivery || "¿Dónde te gustaría recibir tu pedido?"}</span>
@@ -105,10 +110,13 @@ export function Header({ checkout = false }) {
       </div>
       <Link to="/carrito" className="cart-link"><ShoppingCart /><span>{totalItems}</span></Link>
       {drawer && <Drawer onClose={() => setDrawer(false)} />}
-      {locationModal && <LocationModal current={delivery} onClose={() => setLocationModal(false)} onSelect={(city, exactAddress) => {
+      {locationModal && <LocationModal current={delivery} onClose={() => setLocationModal(false)} onSelect={(city, exactAddress, coords) => {
         sessionStorage.setItem(LOCATION_KEY, city);
         if (exactAddress) {
           sessionStorage.setItem("perunec_exact_address", exactAddress);
+        }
+        if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+          sessionStorage.setItem("perunec_delivery_coords", JSON.stringify(coords));
         }
         setDelivery(city);
         setLocationModal(false);

@@ -24,13 +24,16 @@ public class SaleService {
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
+    private final ProductUnitService productUnitService;
 
     public SaleService(
             SaleRepository saleRepository,
-            ProductRepository productRepository
+            ProductRepository productRepository,
+            ProductUnitService productUnitService
     ) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
+        this.productUnitService = productUnitService;
     }
 
     public SaleResponseDto createSale(
@@ -76,7 +79,7 @@ public class SaleService {
                 );
             }
 
-            BigDecimal unitPrice = product.getSalePrice();
+            BigDecimal unitPrice = product.getEffectiveSalePrice();
             BigDecimal amount = unitPrice.multiply(
                     BigDecimal.valueOf(itemDto.getQuantity())
             );
@@ -108,6 +111,12 @@ public class SaleService {
 
         Sale savedSale = saleRepository.save(sale);
 
+        for (int i = 0; i < savedSale.getItems().size(); i++) {
+            SaleItem savedItem = savedSale.getItems().get(i);
+            List<String> serials = dto.getItems().get(i).getSerialNumbers();
+            productUnitService.assignUnitsToSaleItem(savedItem, serials, true);
+        }
+
         return toResponse(savedSale);
     }
 
@@ -135,8 +144,9 @@ public class SaleService {
     public SaleResponseDto findByReceiptCode(
             String receiptCode
     ) {
+        String cleanCode = receiptCode != null ? receiptCode.trim().toUpperCase() : "";
         Sale sale = saleRepository
-                .findByReceiptCode(receiptCode)
+                .findByReceiptCode(cleanCode)
                 .orElseThrow(() -> new RuntimeException(
                         "Comprobante no encontrado con el código especificado."
                 ));
@@ -168,22 +178,45 @@ public class SaleService {
                         item.getProduct().getSku(),
                         null,
                         null,
-                        null
+                        null,
+                        Boolean.TRUE.equals(item.getProduct().getRequiresSerial()),
+                        productUnitService.serialsForSaleItem(item.getId())
                 ))
                 .toList();
 
-        return new SaleResponseDto(
+        String clientDocumentType = sale.getClientDocumentType();
+        String clientDocument = sale.getClientDocument();
+        String clientName = sale.getClientName();
+        String clientEmail = sale.getClientEmail();
+        if (sale.getUser() != null) {
+            if (clientName == null || clientName.isBlank()) {
+                clientName = (sale.getUser().getFirstName() + " " + sale.getUser().getLastName()).trim();
+            }
+            if (clientDocument == null || clientDocument.isBlank()) {
+                clientDocument = sale.getUser().getDni();
+                if (clientDocument != null && !clientDocument.isBlank() && clientDocumentType == null) {
+                    clientDocumentType = "DNI";
+                }
+            }
+            if (clientEmail == null || clientEmail.isBlank()) {
+                clientEmail = sale.getUser().getEmail();
+            }
+        }
+
+        SaleResponseDto dto = new SaleResponseDto(
                 sale.getId(),
                 sale.getTotalAmount(),
                 sale.getPaymentMethod(),
                 sale.getSaleDate(),
                 items,
-                sale.getClientDocumentType(),
-                sale.getClientDocument(),
-                sale.getClientName(),
-                sale.getClientEmail(),
-                sale.getDocumentType(),
+                clientDocumentType,
+                clientDocument,
+                clientName,
+                clientEmail,
+                sale.getDocumentType() != null ? sale.getDocumentType() : "BOLETA",
                 sale.getReceiptCode()
         );
+        dto.setShippingCost(sale.getShippingCost());
+        return dto;
     }
 }

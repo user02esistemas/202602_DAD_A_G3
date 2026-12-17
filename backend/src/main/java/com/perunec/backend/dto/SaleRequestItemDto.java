@@ -1,5 +1,7 @@
 package com.perunec.backend.dto;
 
+import java.util.List;
+
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -19,6 +21,8 @@ public class SaleRequestItemDto {
     )
     private Integer quantity;
 
+    private List<String> serialNumbers;
+
     public SaleRequestItemDto() {
     }
 
@@ -36,5 +40,13 @@ public class SaleRequestItemDto {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
+    }
+
+    public List<String> getSerialNumbers() {
+        return serialNumbers;
+    }
+
+    public void setSerialNumbers(List<String> serialNumbers) {
+        this.serialNumbers = serialNumbers;
     }
 }

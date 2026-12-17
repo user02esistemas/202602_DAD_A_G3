@@ -19,6 +19,7 @@ import com.perunec.backend.repository.ShipmentEventRepository;
 import com.perunec.backend.repository.UserRepository;
 import com.perunec.backend.repository.ProductImageRepository;
 import com.perunec.backend.entity.ProductImage;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -39,6 +41,7 @@ public class OrderService {
     private final ProductService productService;
     private final NotificationService notificationService;
     private final ProductImageRepository productImageRepository;
+    private final ProductUnitService productUnitService;
 
     public OrderService(
             SaleRepository saleRepository,
@@ -48,7 +51,8 @@ public class OrderService {
             ShipmentEventRepository eventRepository,
             ProductService productService,
             NotificationService notificationService,
-            ProductImageRepository productImageRepository
+            ProductImageRepository productImageRepository,
+            ProductUnitService productUnitService
     ) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
@@ -58,6 +62,7 @@ public class OrderService {
         this.productService = productService;
         this.notificationService = notificationService;
         this.productImageRepository = productImageRepository;
+        this.productUnitService = productUnitService;
     }
 
     public OrderResponseDto checkout(String email, CheckoutRequestDto dto) {
@@ -80,11 +85,30 @@ public class OrderService {
         sale.setStatus("RECIBIDO");
         sale.setShippingCity(dto.getShippingCity());
         sale.setShippingAddress(dto.getShippingAddress());
-        sale.setShippingCost(shippingCost(dto.getShippingCity()));
+        applyShippingPoint(sale, dto.getShippingLatitude(), dto.getShippingLongitude());
+        if ("tarjeta".equalsIgnoreCase(dto.getPaymentMethod())) {
+            if (dto.isUseSavedCard()) {
+                if (user.getDemoCardLastFour() == null
+                        || user.getDemoCardExpiryYear() == null
+                        || user.getDemoCardExpiryMonth() == null
+                        || java.time.YearMonth.of(user.getDemoCardExpiryYear(),
+                        user.getDemoCardExpiryMonth()).isBefore(java.time.YearMonth.now())) {
+                    throw new IllegalArgumentException("Guarda una tarjeta de prueba vigente antes de usarla.");
+                }
+                sale.setDemoCardId("manual-demo");
+                sale.setDemoCardLastFour(user.getDemoCardLastFour());
+            } else if (dto.getDemoCardLastFour() != null) {
+                sale.setDemoCardId("manual-demo");
+                sale.setDemoCardLastFour(dto.getDemoCardLastFour());
+            } else if (dto.getDemoCardId() != null) {
+                sale.setDemoCardId(DemoCard.validate(dto.getDemoCardId()));
+            }
+        }
         sale.setEstimatedDelivery(LocalDateTime.now().plusDays(4));
         sale.setSaleDate(LocalDateTime.now());
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal shippingTotal = BigDecimal.ZERO;
         List<SaleItem> saleItems = new ArrayList<>();
 
         for (CartItemRequestDto itemDto : requestItems) {
@@ -98,15 +122,19 @@ public class OrderService {
                 throw new RuntimeException("Stock insuficiente para " + product.getName());
             }
 
-            BigDecimal amount = product.getSalePrice().multiply(BigDecimal.valueOf(itemDto.getQuantity()));
+            BigDecimal unitPrice = product.getEffectiveSalePrice();
+            BigDecimal amount = unitPrice.multiply(BigDecimal.valueOf(itemDto.getQuantity()));
             subtotal = subtotal.add(amount);
+            if (!Boolean.TRUE.equals(product.getFreeShipping()) && product.getShippingCost() != null) {
+                shippingTotal = shippingTotal.add(product.getShippingCost());
+            }
 
             SaleItem item = new SaleItem();
             item.setSale(sale);
             item.setProduct(product);
             item.setProductName(product.getName());
             item.setQuantity(itemDto.getQuantity());
-            item.setUnitPrice(product.getSalePrice());
+            item.setUnitPrice(unitPrice);
             item.setAmount(amount);
             saleItems.add(item);
 
@@ -116,9 +144,10 @@ public class OrderService {
         }
 
         sale.setItems(saleItems);
-        sale.setTotalAmount(subtotal.add(sale.getShippingCost()));
+        sale.setShippingCost(shippingTotal);
+        sale.setTotalAmount(subtotal.add(shippingTotal));
         Sale savedSale = saleRepository.save(sale);
-        addEvent(savedSale, "RECIBIDO", "Pedido registrado y pago recibido.");
+        addEvent(savedSale, "RECIBIDO", "Pedido registrado.");
 
         cartRepository.findByUserEmail(email).ifPresent(this::clearCart);
 
@@ -146,9 +175,39 @@ public class OrderService {
                 .toList();
     }
 
-    public OrderResponseDto updateStatus(Long saleId, String status) {
+    @Transactional(readOnly = true)
+    public OrderResponseDto findOwnedOrder(Long saleId, String email) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
+        if (sale.getUser() == null || email == null || !sale.getUser().getEmail().equalsIgnoreCase(email)) {
+            throw new AccessDeniedException("No tienes permiso para acceder a esta boleta.");
+        }
+        return toResponse(sale);
+    }
+
+    public OrderResponseDto updateStatus(Long saleId, String status) {
+        return updateStatus(saleId, status, null);
+    }
+
+    public OrderResponseDto updateStatus(
+            Long saleId,
+            String status,
+            Map<Long, List<String>> serialAssignments
+    ) {
+        Sale sale = saleRepository.findById(saleId)
+                .orElseThrow(() -> new RuntimeException("Pedido no encontrado"));
+        if ("PREPARADO".equalsIgnoreCase(status)) {
+            for (SaleItem item : sale.getItems()) {
+                List<String> alreadyAssigned = productUnitService.serialsForSaleItem(item.getId());
+                if (!alreadyAssigned.isEmpty()) {
+                    continue;
+                }
+                List<String> requested = serialAssignments != null
+                        ? serialAssignments.get(item.getProduct().getId())
+                        : null;
+                productUnitService.assignUnitsToSaleItem(item, requested, true, true);
+            }
+        }
         sale.setStatus(status);
         Sale savedSale = saleRepository.save(sale);
         addEvent(savedSale, status, "Tu pedido cambio a estado: " + status);
@@ -182,17 +241,14 @@ public class OrderService {
         eventRepository.save(event);
     }
 
-    private BigDecimal shippingCost(String city) {
-        if (city == null || city.isBlank()) {
-            return BigDecimal.valueOf(18);
+    private static void applyShippingPoint(Sale sale, Double latitude, Double longitude) {
+        if (latitude == null && longitude == null) return;
+        if (latitude == null || longitude == null || !Double.isFinite(latitude) || !Double.isFinite(longitude)
+                || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+            throw new IllegalArgumentException("Las coordenadas de entrega no son válidas.");
         }
-        if (city.equalsIgnoreCase("Chiclayo")) {
-            return BigDecimal.valueOf(10);
-        }
-        if (city.equalsIgnoreCase("Lima")) {
-            return BigDecimal.valueOf(15);
-        }
-        return BigDecimal.valueOf(20);
+        sale.setShippingLatitude(latitude);
+        sale.setShippingLongitude(longitude);
     }
 
     private OrderResponseDto toResponse(Sale sale) {
@@ -211,7 +267,9 @@ public class OrderService {
                             prod.getSku(),
                             prod.getBrand() != null ? prod.getBrand().getName() : "Sin marca",
                             imgUrl,
-                            prod.getDescription()
+                            prod.getDescription(),
+                            Boolean.TRUE.equals(prod.getRequiresSerial()),
+                            productUnitService.serialsForSaleItem(item.getId())
                     );
                 })
                 .toList();
@@ -237,7 +295,7 @@ public class OrderService {
             clientPhone = sale.getUser().getPhone();
         }
 
-        return new OrderResponseDto(
+        OrderResponseDto response = new OrderResponseDto(
                 sale.getId(),
                 sale.getReceiptCode(),
                 sale.getTotalAmount(),
@@ -255,5 +313,11 @@ public class OrderService {
                 clientEmail,
                 clientPhone
         );
+        response.setShippingLatitude(sale.getShippingLatitude());
+        response.setShippingLongitude(sale.getShippingLongitude());
+        response.setDemoCardId(sale.getDemoCardId());
+        response.setDemoCardLastFour(sale.getDemoCardLastFour());
+        response.setDocumentType(sale.getDocumentType() != null ? sale.getDocumentType() : "BOLETA");
+        return response;
     }
 }

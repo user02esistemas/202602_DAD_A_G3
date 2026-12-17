@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Phone, Mail } from "lucide-react";
+import perunecLogo from "../assets/perunec-logo.png";
 
 export function Footer() {
   return (
@@ -12,9 +13,9 @@ export function Footer() {
           {/* Columna 1: Información de la Empresa */}
           <div className="flex flex-col space-y-4">
             <div className="flex items-center space-x-2">
-              <span className="text-2xl font-black tracking-tight text-white">
-                Peru<span className="text-red-500">Nec</span>
-              </span>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 inline-flex items-center">
+                <img src={perunecLogo} alt="PeruNec" className="h-7 w-auto object-contain" />
+              </div>
               <span className="text-xs bg-zinc-800 text-zinc-300 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                 SAC
               </span>

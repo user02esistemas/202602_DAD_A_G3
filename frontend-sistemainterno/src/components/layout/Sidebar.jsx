@@ -286,22 +286,24 @@ function Sidebar() {
           flex
           items-center
           justify-center
+          px-4
           transition-all
           duration-300
           overflow-hidden
           ${
             sidebarCollapsed
               ? "h-0 opacity-0"
-              : "h-24 opacity-100"
+              : "h-20 opacity-100"
           }
         `}
       >
         <img
           src={logo}
-          alt="PERUNEC"
+          alt="PeruNec"
           className="
-            h-80
+            h-11
             w-auto
+            max-w-full
             object-contain
             select-none
           "

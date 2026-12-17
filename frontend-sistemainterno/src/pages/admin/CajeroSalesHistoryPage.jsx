@@ -14,7 +14,8 @@ import {
   ChevronRight,
   ClipboardList
 } from "lucide-react";
-import { getSales, sendReceiptEmail, createClaim } from "@/services/saleService";
+import { getSales, getSaleByCode, sendReceiptEmail, createClaim } from "@/services/saleService";
+import { getAllOrders } from "@/services/orderService";
 
 const formatPrice = (value) => {
   return `S/ ${Number(value || 0).toLocaleString("es-PE", {
@@ -31,7 +32,9 @@ function CajeroSalesHistoryPage() {
   // Filters & Search
   const [timeFilter, setTimeFilter] = useState("all"); // today, week, month, all
   const [docFilter, setDocFilter] = useState("all"); // all, BOLETA, FACTURA
+  const [channelFilter, setChannelFilter] = useState("all"); // all, local, online
   const [searchTerm, setSearchTerm] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
   
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,8 +58,21 @@ function CajeroSalesHistoryPage() {
     setLoading(true);
     setError("");
     try {
-      const salesData = await getSales();
-      const sortedSales = (salesData || []).sort(
+      const [salesData, ordersData] = await Promise.all([
+        getSales(),
+        getAllOrders().catch(() => [])
+      ]);
+      const localList = (salesData || []).map((s) => ({ ...s, isOnline: false }));
+      const onlineList = (ordersData || []).map((o) => ({
+        ...o,
+        isOnline: true,
+        documentType: o.documentType || "BOLETA",
+      }));
+      const mergedMap = new Map();
+      [...localList, ...onlineList].forEach((entry) => {
+        mergedMap.set(entry.id, entry);
+      });
+      const sortedSales = Array.from(mergedMap.values()).sort(
         (a, b) => new Date(b.saleDate || b.createdAt) - new Date(a.saleDate || a.createdAt)
       );
       setSales(sortedSales);
@@ -100,10 +116,17 @@ function CajeroSalesHistoryPage() {
 
     // Filter by Document Type (BOLETA/FACTURA)
     if (docFilter !== "all") {
-      result = result.filter(sale => sale.documentType === docFilter);
+      result = result.filter(sale => (sale.documentType || "BOLETA") === docFilter);
     }
 
-    // Apply Search Term
+    // Filter by Channel (Caja Física / Web & App)
+    if (channelFilter === "local") {
+      result = result.filter(sale => !sale.isOnline);
+    } else if (channelFilter === "online") {
+      result = result.filter(sale => sale.isOnline);
+    }
+
+    // Apply Search Term (ID, código verificación, DNI/RUC, nombre, producto, SKU o S/N)
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase().trim();
       result = result.filter(sale => {
@@ -111,7 +134,13 @@ function CajeroSalesHistoryPage() {
         const codeMatch = sale.receiptCode?.toLowerCase().includes(term);
         const docMatch = sale.clientDocument?.toLowerCase().includes(term);
         const nameMatch = sale.clientName?.toLowerCase().includes(term);
-        return idMatch || codeMatch || docMatch || nameMatch;
+        const itemMatch = (sale.items || []).some((it) =>
+          it.productName?.toLowerCase().includes(term) ||
+          it.sku?.toLowerCase().includes(term) ||
+          (Array.isArray(it.serialNumbers) &&
+            it.serialNumbers.some((sn) => sn.toLowerCase().includes(term)))
+        );
+        return idMatch || codeMatch || docMatch || nameMatch || itemMatch;
       });
     }
 
@@ -139,6 +168,23 @@ function CajeroSalesHistoryPage() {
 
   const handleCloseDetails = () => {
     setSelectedSale(null);
+  };
+
+  const handleLookupOnlineCode = async () => {
+    const code = searchTerm.trim();
+    if (!code) return;
+    setLookupLoading(true);
+    setError("");
+    try {
+      const found = await getSaleByCode(code);
+      if (found) {
+        handleOpenDetails(found);
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || `No se encontró ningún comprobante con el código "${code}".`);
+    } finally {
+      setLookupLoading(false);
+    }
   };
 
   const handlePrint = () => {
@@ -214,9 +260,20 @@ function CajeroSalesHistoryPage() {
     setRegisteringClaim(true);
     setClaimSuccess(false);
     setClaimError("");
-    const skuParam = selectedProductSku === "all" ? null : selectedProductSku;
+    let skuParam = null;
+    let serialParam = null;
+    if (selectedProductSku && selectedProductSku !== "all") {
+      if (selectedProductSku.startsWith("serial::")) {
+        const rest = selectedProductSku.slice("serial::".length);
+        const splitIdx = rest.indexOf("::");
+        skuParam = rest.slice(0, splitIdx) || null;
+        serialParam = rest.slice(splitIdx + 2) || null;
+      } else {
+        skuParam = selectedProductSku;
+      }
+    }
     try {
-      await createClaim(selectedSale.id, claimReason.trim(), skuParam);
+      await createClaim(selectedSale.id, claimReason.trim(), skuParam, serialParam);
       setClaimSuccess(true);
       setClaimReason("");
     } catch (err) {
@@ -243,9 +300,9 @@ function CajeroSalesHistoryPage() {
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Historial de Ventas Locales</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Historial de Ventas y Pedidos</h1>
         <p className="text-slate-500 text-sm">
-          Administra e inspecciona todos los comprobantes emitidos en caja física.
+          Consulta comprobantes emitidos en caja física y tienda web/app por código (PN-...), DNI, SKU o Número de Serie (S/N).
         </p>
       </div>
 
@@ -304,29 +361,78 @@ function CajeroSalesHistoryPage() {
                 </button>
               ))}
             </div>
+
+            {/* Channel Filter */}
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+              {[
+                { id: "all", label: "Todos los canales" },
+                { id: "local", label: "Caja Física" },
+                { id: "online", label: "Web & App" }
+              ].map((btn) => (
+                <button
+                  key={btn.id}
+                  onClick={() => { setChannelFilter(btn.id); setCurrentPage(1); }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    channelFilter === btn.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Search */}
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-            <Search size={18} />
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <Search size={18} />
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar por ID, Código Verif. (PN-...), S/N, SKU, DNI/RUC o Cliente..."
+              value={searchTerm}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchTerm.trim().toUpperCase().startsWith("PN-")) {
+                  e.preventDefault();
+                  handleLookupOnlineCode();
+                }
+              }}
+              className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-sm font-semibold outline-none focus:border-slate-400 focus:bg-white transition"
+            />
           </div>
-          <input
-            type="text"
-            placeholder="Buscar por ID, Código Verif. (PN-XXXXX), DNI/RUC o Nombre de Cliente..."
-            value={searchTerm}
-            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-            className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-sm font-semibold outline-none focus:border-slate-400 focus:bg-white transition"
-          />
+          {searchTerm.trim() && (
+            <button
+              type="button"
+              onClick={handleLookupOnlineCode}
+              disabled={lookupLoading}
+              className="px-4 py-3 rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+            >
+              {lookupLoading ? "Buscando..." : "Buscar código Web/App"}
+            </button>
+          )}
         </div>
 
         {loading ? (
           <p className="text-slate-500 text-sm text-center py-12 font-semibold">Cargando historial...</p>
         ) : filteredSales.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 space-y-2">
+          <div className="text-center py-12 text-slate-400 space-y-3">
             <Search size={40} className="mx-auto stroke-[1.5] text-slate-300" />
-            <p className="text-xs font-semibold">No se encontraron ventas para los criterios seleccionados.</p>
+            <p className="text-xs font-semibold">No se encontraron ventas locales para los criterios seleccionados.</p>
+            {searchTerm.trim() && (
+              <button
+                type="button"
+                onClick={handleLookupOnlineCode}
+                disabled={lookupLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+              >
+                {lookupLoading ? "Buscando..." : `Buscar "${searchTerm.trim()}" en compras Web/App`}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -345,12 +451,32 @@ function CajeroSalesHistoryPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {currentItems.map((sale) => {
-                    const serial = sale.documentType === "FACTURA" ? "F001" : "B001";
+                    const serial = (sale.documentType || "BOLETA") === "FACTURA" ? "F001" : "B001";
                     const formattedNum = sale.id.toString().padStart(8, "0");
+                    const serialsList = (sale.items || []).flatMap((it) => it.serialNumbers || []);
                     return (
                       <tr key={sale.id} className="hover:bg-slate-50/75 transition">
-                        <td className="py-3 px-3 font-extrabold text-slate-900">
-                          {sale.documentType} {serial}-{formattedNum}
+                        <td className="py-3 px-3">
+                          <div className="font-extrabold text-slate-900">
+                            {sale.documentType || "BOLETA"} {serial}-{formattedNum}
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              sale.isOnline
+                                ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                : "bg-slate-100 text-slate-600"
+                            }`}>
+                              {sale.isOnline ? "Web / App" : "Caja Física"}
+                            </span>
+                            {serialsList.map((sn) => (
+                              <span
+                                key={sn}
+                                className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-blue-700 border border-blue-100"
+                              >
+                                S/N: {sn}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className="py-3 px-3 font-mono font-bold text-blue-650">
                           {sale.receiptCode || "—"}
@@ -533,6 +659,11 @@ function CajeroSalesHistoryPage() {
                                 SKU: {item.sku}
                               </span>
                             )}
+                            {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                              <span className="text-[10px] text-indigo-700 font-mono font-semibold block">
+                                S/N: {item.serialNumbers.join(", ")}
+                              </span>
+                            )}
                           </span>
                           <span className="w-12 text-center text-slate-500 font-bold">{item.quantity}</span>
                           <span className="w-16 text-right text-slate-550">S/ {item.unitPrice.toFixed(2)}</span>
@@ -544,6 +675,12 @@ function CajeroSalesHistoryPage() {
 
                   {/* Totals */}
                   <div className="space-y-1.5 text-xs text-slate-600 flex flex-col items-end">
+                    {Number(selectedSale.shippingCost || 0) > 0 && (
+                      <div className="flex justify-between w-48 font-semibold">
+                        <span>Costo de Envío:</span>
+                        <span>S/ {Number(selectedSale.shippingCost).toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between w-48 font-semibold">
                       <span>Op. Gravada:</span>
                       <span>S/ {(selectedSale.totalAmount / 1.18).toFixed(2)}</span>
@@ -615,11 +752,20 @@ function CajeroSalesHistoryPage() {
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none cursor-pointer focus:border-slate-400"
                     >
                       <option value="all">Toda la compra (General)</option>
-                      {selectedSale.items && selectedSale.items.map((item, idx) => (
-                        <option key={idx} value={item.sku}>
-                          {item.productName} {item.sku ? `(SKU: ${item.sku})` : ""}
-                        </option>
-                      ))}
+                      {selectedSale.items && selectedSale.items.flatMap((item, idx) => {
+                        if (Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0) {
+                          return item.serialNumbers.map((sn) => (
+                            <option key={`${idx}-${sn}`} value={`serial::${item.sku || ""}::${sn}`}>
+                              {item.productName} — S/N: {sn} {item.sku ? `(SKU: ${item.sku})` : ""}
+                            </option>
+                          ));
+                        }
+                        return [
+                          <option key={idx} value={item.sku}>
+                            {item.productName} {item.sku ? `(SKU: ${item.sku})` : ""}
+                          </option>,
+                        ];
+                      })}
                     </select>
                   </div>
 

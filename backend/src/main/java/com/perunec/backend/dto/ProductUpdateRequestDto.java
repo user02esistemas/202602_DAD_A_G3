@@ -92,6 +92,7 @@ public class ProductUpdateRequestDto {
     private Integer discountPercent = 0;
     private Boolean freeShipping = false;
     private java.math.BigDecimal shippingCost = java.math.BigDecimal.ZERO;
+    private Boolean requiresSerial = true;
 
     public ProductUpdateRequestDto() {
     }
@@ -238,5 +239,13 @@ public class ProductUpdateRequestDto {
 
     public void setShippingCost(java.math.BigDecimal shippingCost) {
         this.shippingCost = shippingCost;
+    }
+
+    public Boolean getRequiresSerial() {
+        return requiresSerial;
+    }
+
+    public void setRequiresSerial(Boolean requiresSerial) {
+        this.requiresSerial = requiresSerial;
     }
 }

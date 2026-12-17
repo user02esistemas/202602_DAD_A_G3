@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { CreditCard } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 
 export function FakeQR({ type }) {
   const isYape = type === "yape";
@@ -40,43 +39,27 @@ export function FakeQR({ type }) {
   );
 }
 
-export function PaymentOptions({ 
-  payment, 
-  setPayment, 
-  cardDetails, 
-  setCardDetails, 
-  saveCard, 
-  setSaveCard, 
-  useSavedCard, 
-  setUseSavedCard 
+export function PaymentOptions({
+  payment,
+  setPayment,
+  cardDetails,
+  setCardDetails,
+  saveCard,
+  setSaveCard,
+  useSavedCard,
+  setUseSavedCard,
+  savedCard,
 }) {
-  const { user } = useAuth();
-  const [savedCardData, setSavedCardData] = useState(null);
   const [expiryMonth, setExpiryMonth] = useState("");
   const [expiryYear, setExpiryYear] = useState("");
 
   useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem(`perunec_user_card_${user.id}`);
-      if (saved) {
-        try {
-          setSavedCardData(JSON.parse(saved));
-        } catch (e) {
-          console.error(e);
-        }
-      } else {
-        setSavedCardData(null);
-      }
-    }
-  }, [user]);
-
-  useEffect(() => {
     if (expiryMonth && expiryYear) {
-      setCardDetails(prev => ({ ...prev, expiry: `${expiryMonth}/${expiryYear}` }));
+      setCardDetails((prev) => ({ ...prev, expiry: `${expiryMonth}/${expiryYear}` }));
     } else {
-      setCardDetails(prev => ({ ...prev, expiry: "" }));
+      setCardDetails((prev) => ({ ...prev, expiry: "" }));
     }
-  }, [expiryMonth, expiryYear]);
+  }, [expiryMonth, expiryYear, setCardDetails]);
 
   const options = [
     ["yape", "Yape", "Pago móvil mediante código de aprobación o QR"],
@@ -129,24 +112,24 @@ export function PaymentOptions({
         )}
         {payment === "tarjeta" && (
           <div>
-            {savedCardData && useSavedCard ? (
+            {savedCard && useSavedCard ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                 <div className="payment-card-visual">
-                  <div className="payment-card-brand">
-                    {savedCardData.cardNumber.startsWith("4") ? "VISA" : savedCardData.cardNumber.startsWith("5") ? "MASTERCARD" : "TARJETA"}
-                  </div>
+                  <div className="payment-card-brand">TARJETA</div>
                   <div className="payment-card-chip" />
                   <div className="payment-card-number">
-                    •••• •••• •••• {savedCardData.cardNumber.slice(-4)}
+                    •••• •••• •••• {savedCard.lastFour}
                   </div>
                   <div className="payment-card-footer">
-                    <div className="payment-card-holder">{savedCardData.cardholder}</div>
-                    <div className="payment-card-expiry">{savedCardData.expiry}</div>
+                    <div className="payment-card-holder">{savedCard.holder}</div>
+                    <div className="payment-card-expiry">
+                      {String(savedCard.expiryMonth || "").padStart(2, "0")}/{String((savedCard.expiryYear || 2026) % 100).padStart(2, "0")}
+                    </div>
                   </div>
                 </div>
-                <button 
-                  type="button" 
-                  className="btn-secondary" 
+                <button
+                  type="button"
+                  className="btn-secondary"
                   style={{ width: "100%", marginBottom: "14px" }}
                   onClick={() => setUseSavedCard(false)}
                 >
@@ -155,65 +138,71 @@ export function PaymentOptions({
               </div>
             ) : (
               <div>
-                {savedCardData && (
-                  <button 
-                    type="button" 
-                    className="btn-secondary" 
+                {savedCard && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
                     style={{ width: "100%", marginBottom: "14px" }}
                     onClick={() => setUseSavedCard(true)}
                   >
-                    Usar tarjeta guardada (•••• {savedCardData.cardNumber.slice(-4)})
+                    Usar tarjeta guardada (•••• {savedCard.lastFour})
                   </button>
                 )}
-                <input 
-                  placeholder="Número de tarjeta (16 dígitos)" 
+                <input
+                  placeholder="Número de tarjeta (16 dígitos)"
                   value={cardDetails.cardNumber}
                   onChange={handleCardNumberChange}
                   maxLength="19"
-                  required 
+                  required
                 />
-                 <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                  <select 
-                    value={expiryMonth} 
+                <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                  <select
+                    value={expiryMonth}
                     onChange={(e) => setExpiryMonth(e.target.value)}
                     style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
                     required
                   >
                     <option value="">Mes</option>
-                    {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map(m => (
+                    {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => (
                       <option key={m} value={m}>{m}</option>
                     ))}
                   </select>
-                  <select 
-                    value={expiryYear} 
+                  <select
+                    value={expiryYear}
                     onChange={(e) => setExpiryYear(e.target.value)}
                     style={{ flex: 1, height: "46px", margin: "8px 0", border: "1px solid #d8dee8", borderRadius: "8px", padding: "0 10px", background: "#fff" }}
                     required
                   >
                     <option value="">Año</option>
-                    {Array.from({ length: 15 }, (_, i) => String(26 + i)).map(y => (
+                    {Array.from({ length: 15 }, (_, i) => String(26 + i)).map((y) => (
                       <option key={y} value={y}>{y}</option>
                     ))}
                   </select>
-                  <input 
-                    placeholder="CVV (3 dígitos)" 
+                  <input
+                    placeholder="CVV (3 dígitos)"
                     value={cardDetails.cvv}
                     onChange={handleCvvChange}
                     maxLength="4"
                     type="password"
                     style={{ flex: 1, margin: "8px 0" }}
-                    required 
+                    required
                   />
                 </div>
-                <input 
-                  placeholder="Nombre del titular" 
+                <input
+                  placeholder="Nombre del titular"
                   value={cardDetails.cardholder}
                   onChange={handleHolderChange}
-                  required 
+                  required
                 />
-                <p style={{ fontSize: "12px", color: "#64748b", marginTop: "12px" }}>
-                  * Esta tarjeta se guardará automáticamente en tu perfil para futuras compras.
-                </p>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#475569", marginTop: "10px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={saveCard}
+                    onChange={(e) => setSaveCard(e.target.checked)}
+                    style={{ width: "auto", height: "auto", margin: 0 }}
+                  />
+                  Guardar esta tarjeta en mi perfil (opcional)
+                </label>
               </div>
             )}
           </div>

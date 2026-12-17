@@ -19,17 +19,20 @@ public class SupplierOrderService {
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
+    private final ProductUnitService productUnitService;
 
     public SupplierOrderService(
             SupplierOrderRepository supplierOrderRepository,
             SupplierRepository supplierRepository,
             ProductRepository productRepository,
-            ProductImageRepository productImageRepository
+            ProductImageRepository productImageRepository,
+            ProductUnitService productUnitService
     ) {
         this.supplierOrderRepository = supplierOrderRepository;
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
+        this.productUnitService = productUnitService;
     }
 
     public SupplierOrderResponseDto createSupplierOrder(SupplierOrderRequestDto dto) {
@@ -98,10 +101,29 @@ public class SupplierOrderService {
 
             match.setQuantityReceived(update.getQuantityReceived());
 
-            // If received (even with observations), ingest product stock
+            // If received (even with observations), ingest product stock and serial numbers
             if ("RECIBIDO_CONFORME".equals(targetStatus) || "RECIBIDO_CON_OBSERVACIONES".equals(targetStatus)) {
                 Product product = match.getProduct();
-                product.setStock(product.getStock() + update.getQuantityReceived());
+                int receivedQty = update.getQuantityReceived() != null ? update.getQuantityReceived() : 0;
+                if (receivedQty > 0) {
+                    List<String> serials = update.getSerialNumbers();
+                    boolean hasSerials = serials != null && !serials.isEmpty();
+                    if (Boolean.TRUE.equals(product.getRequiresSerial())) {
+                        if (!hasSerials || serials.size() != receivedQty) {
+                            throw new IllegalArgumentException(
+                                    "Debes ingresar los " + receivedQty + " números de serie recibidos para \"" + product.getName() + "\"."
+                            );
+                        }
+                    } else if (hasSerials && serials.size() != receivedQty) {
+                        throw new IllegalArgumentException(
+                                "La cantidad de números de serie (" + serials.size() + ") debe coincidir con la cantidad recibida (" + receivedQty + ") para \"" + product.getName() + "\"."
+                        );
+                    }
+                    if (hasSerials) {
+                        productUnitService.createUnitsForReceipt(product, match, serials);
+                    }
+                }
+                product.setStock(product.getStock() + receivedQty);
                 productRepository.save(product);
             }
         }
@@ -133,7 +155,9 @@ public class SupplierOrderService {
                             imageUrl,
                             item.getQuantityRequested(),
                             item.getQuantityReceived(),
-                            item.getNotes()
+                            item.getNotes(),
+                            Boolean.TRUE.equals(p.getRequiresSerial()),
+                            productUnitService.serialsForSupplierOrderItem(item.getId())
                     );
                 })
                 .toList();

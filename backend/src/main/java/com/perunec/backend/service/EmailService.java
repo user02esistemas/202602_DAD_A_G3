@@ -116,14 +116,18 @@ public class EmailService {
         if (sale.getItems() != null) {
             for (SaleItemResponseDto item : sale.getItems()) {
                 BigDecimal itemTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+                String serialNote = (item.getSerialNumbers() != null && !item.getSerialNumbers().isEmpty())
+                        ? "<div style=\"font-size:11px;color:#64748b;margin-top:2px;font-family:monospace;\">S/N: "
+                            + String.join(", ", item.getSerialNumbers()) + "</div>"
+                        : "";
                 itemsHtml.append(String.format("""
                     <tr>
-                        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#334155;">%s</td>
+                        <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#334155;">%s%s</td>
                         <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#64748b;text-align:center;">%d</td>
                         <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#64748b;text-align:right;">S/ %s</td>
                         <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#0f172a;font-weight:700;text-align:right;">S/ %s</td>
                     </tr>
-                """, item.getProductName(), item.getQuantity(),
+                """, item.getProductName(), serialNote, item.getQuantity(),
                     item.getUnitPrice().setScale(2, RoundingMode.HALF_UP),
                     itemTotal.setScale(2, RoundingMode.HALF_UP)));
             }

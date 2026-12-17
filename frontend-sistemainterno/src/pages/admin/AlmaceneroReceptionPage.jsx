@@ -33,9 +33,18 @@ function AlmaceneroReceptionPage() {
   // Modal to receive order
   const [verifyingOrder, setVerifyingOrder] = useState(null);
   const [receivedQuantities, setReceivedQuantities] = useState({}); // itemId -> qty
+  const [receivedSerials, setReceivedSerials] = useState({}); // itemId -> raw text
+  const [showOptionalSerials, setShowOptionalSerials] = useState({}); // itemId -> bool
+  const [serialError, setSerialError] = useState("");
   const [receiveStatus, setReceiveStatus] = useState("RECIBIDO_CONFORME");
   const [receptionNotes, setReceptionNotes] = useState("");
   const [savingReceipt, setSavingReceipt] = useState(false);
+
+  const parseSerialList = (text) =>
+    String(text || "")
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
   // Predefined incident reasons options
   const [incidentReason, setIncidentReason] = useState("INCOMPLETO");
@@ -102,12 +111,54 @@ function AlmaceneroReceptionPage() {
       ? `[${incidentReason}] ${customDetails.trim()}`
       : receptionNotes.trim();
 
+    setSerialError("");
+    const serialMap = {};
+    for (const item of verifyingOrder?.items || []) {
+      const qty = Number(receivedQuantities[item.id] ?? 0);
+      const parsed = parseSerialList(receivedSerials[item.id]);
+      if (qty > 0 && item.requiresSerial) {
+        if (parsed.length !== qty) {
+          setSerialError(
+            `El producto "${item.productName}" requiere ${qty} número(s) de serie únicos (ingresados: ${parsed.length}).`
+          );
+          setSavingReceipt(false);
+          return;
+        }
+        const upperSet = new Set(parsed.map((s) => s.toUpperCase()));
+        if (upperSet.size !== parsed.length) {
+          setSerialError(
+            `Hay números de serie duplicados en "${item.productName}". Cada unidad debe tener un S/N único.`
+          );
+          setSavingReceipt(false);
+          return;
+        }
+      } else if (parsed.length > 0) {
+        if (parsed.length !== qty) {
+          setSerialError(
+            `En "${item.productName}", los S/N opcionales (${parsed.length}) deben coincidir con la cantidad recibida (${qty}).`
+          );
+          setSavingReceipt(false);
+          return;
+        }
+        const upperSet = new Set(parsed.map((s) => s.toUpperCase()));
+        if (upperSet.size !== parsed.length) {
+          setSerialError(
+            `Hay números de serie duplicados en "${item.productName}".`
+          );
+          setSavingReceipt(false);
+          return;
+        }
+      }
+      serialMap[item.id] = parsed;
+    }
+
     const payload = {
       status: receiveStatus,
       notes: finalNotes,
       items: Object.keys(receivedQuantities).map((itemId) => ({
         itemId: parseInt(itemId),
         quantityReceived: receivedQuantities[itemId],
+        serialNumbers: serialMap[parseInt(itemId)] || [],
       })),
     };
 
@@ -477,6 +528,23 @@ function AlmaceneroReceptionPage() {
                               Recibido: {item.quantityReceived} u.
                             </span>
                           )}
+                          {Array.isArray(item.serialNumbers) && item.serialNumbers.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-slate-200/80 text-left max-w-[230px]">
+                              <span className="text-[9px] font-bold uppercase text-indigo-700 block mb-1">
+                                S/N Recibidos ({item.serialNumbers.length})
+                              </span>
+                              <div className="flex flex-wrap gap-1">
+                                {item.serialNumbers.map((sn) => (
+                                  <span
+                                    key={sn}
+                                    className="rounded bg-white px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-700 border border-slate-200"
+                                  >
+                                    {sn}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -605,6 +673,105 @@ function AlmaceneroReceptionPage() {
                             <strong>Nota de Requerimiento:</strong> {item.notes}
                           </div>
                         )}
+
+                        {(() => {
+                          const qty = Number(receivedQuantities[item.id] ?? 0);
+                          if (qty <= 0) return null;
+                          const isSerialActive = Boolean(item.requiresSerial || showOptionalSerials[item.id]);
+                          const parsedSerials = parseSerialList(receivedSerials[item.id]);
+                          const skuPrefix = (item.productSku || `SKU${item.productId || item.id}`)
+                            .replace(/[^A-Za-z0-9]/g, "")
+                            .slice(0, 6)
+                            .toUpperCase();
+
+                          if (!isSerialActive) {
+                            return (
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowOptionalSerials((prev) => ({ ...prev, [item.id]: true }))
+                                  }
+                                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                                >
+                                  + Registrar números de serie (S/N) opcionalmente
+                                </button>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                                    Números de Serie (S/N)
+                                  </span>
+                                  {item.requiresSerial && (
+                                    <span className="rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                                      Obligatorio
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold font-mono ${
+                                      parsedSerials.length === qty
+                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                                    }`}
+                                  >
+                                    {parsedSerials.length} / {qty}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const baseStamp = Date.now().toString(36).toUpperCase().slice(-4);
+                                      const generated = Array.from({ length: qty }, (_, idx) =>
+                                        `SN-${skuPrefix}-${verifyingOrder.id}-${baseStamp}-${String(idx + 1).padStart(2, "0")}`
+                                      ).join("\n");
+                                      setReceivedSerials((prev) => ({ ...prev, [item.id]: generated }));
+                                      setSerialError("");
+                                    }}
+                                    className="rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[10px] font-bold text-slate-700 transition cursor-pointer"
+                                  >
+                                    Generar S/N ({qty})
+                                  </button>
+                                  {!item.requiresSerial && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setShowOptionalSerials((prev) => ({ ...prev, [item.id]: false }));
+                                        setReceivedSerials((prev) => {
+                                          const next = { ...prev };
+                                          delete next[item.id];
+                                          return next;
+                                        });
+                                        setSerialError("");
+                                      }}
+                                      className="text-[10px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                                    >
+                                      Ocultar
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <textarea
+                                rows={Math.min(Math.max(qty, 2), 5)}
+                                value={receivedSerials[item.id] || ""}
+                                onChange={(e) => {
+                                  setReceivedSerials((prev) => ({ ...prev, [item.id]: e.target.value }));
+                                  setSerialError("");
+                                }}
+                                placeholder={`Ingresa ${qty} número(s) de serie (uno por línea o separados por coma)...`}
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-800 outline-none focus:border-slate-400 focus:bg-white"
+                              />
+                              {serialError && serialError.includes(`"${item.productName}"`) && (
+                                <p className="text-[11px] font-semibold text-rose-600">{serialError}</p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     ))}
                   </div>

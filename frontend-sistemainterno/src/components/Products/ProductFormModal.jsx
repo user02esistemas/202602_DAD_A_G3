@@ -390,6 +390,78 @@ function ProductFormModal({
               />
             </div>
 
+            <div className="lg:col-span-2 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <label htmlFor="requiresSerial" className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  id="requiresSerial"
+                  name="requiresSerial"
+                  type="checkbox"
+                  checked={form.requiresSerial === true || form.requiresSerial === "true"}
+                  onChange={(e) => onChange({ target: { name: "requiresSerial", value: e.target.checked } })}
+                  className="mt-1 h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                />
+                <div>
+                  <span className="text-sm font-semibold text-slate-900 block">
+                    Activar control por Número de Serie (S/N)
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    Marcado por defecto para productos de tecnología (computadoras, CPUs, RAM, procesadores, laptops). Desmárquelo solo en accesorios o cables simples sin serie de fábrica.
+                  </span>
+                </div>
+              </label>
+
+              {!selectedProduct && (form.requiresSerial === true || form.requiresSerial === "true") && Number(form.stock) > 0 && (() => {
+                const qty = Number(form.stock);
+                const parsed = String(form.initialSerialNumbersText || "")
+                  .split(/[\n,;]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const skuClean = (form.sku || "SKU")
+                  .replace(/[^A-Za-z0-9]/g, "")
+                  .slice(0, 6)
+                  .toUpperCase();
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-800">
+                          Números de Serie del Stock Inicial
+                        </span>
+                        <span className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-bold ${
+                          parsed.length === qty
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-amber-50 text-amber-700 border border-amber-200"
+                        }`}>
+                          {parsed.length} / {qty}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const stamp = Date.now().toString(36).toUpperCase().slice(-4);
+                          const generated = Array.from({ length: qty }, (_, idx) =>
+                            `SN-${skuClean}-${stamp}-${String(idx + 1).padStart(2, "0")}`
+                          ).join("\n");
+                          onChange({ target: { name: "initialSerialNumbersText", value: generated } });
+                        }}
+                        className="rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+                      >
+                        Generar S/N ({qty})
+                      </button>
+                    </div>
+                    <textarea
+                      name="initialSerialNumbersText"
+                      rows={Math.min(Math.max(qty, 2), 5)}
+                      value={form.initialSerialNumbersText || ""}
+                      onChange={onChange}
+                      placeholder={`Ingresa ${qty} número(s) de serie iniciales (uno por línea o separados por coma)...`}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-900 outline-none focus:border-slate-400 focus:bg-white"
+                    />
+                  </div>
+                );
+              })()}
+            </div>
+
             <SelectPickerButton
               label="Categoría"
               items={categories}
