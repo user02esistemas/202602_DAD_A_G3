@@ -11,6 +11,7 @@ import com.perunec.backend.dto.BrandUpdateRequestDto;
 import com.perunec.backend.service.BrandService;
 
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/brands")
@@ -36,6 +37,7 @@ public class BrandController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO', 'REPARTIDOR', 'PERSONAL')")
     public BrandResponseDto getById(
             @PathVariable
             Long id
@@ -45,6 +47,7 @@ public class BrandController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public BrandResponseDto create(
             @Valid
             @RequestBody
@@ -55,6 +58,7 @@ public class BrandController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public BrandResponseDto update(
             @PathVariable
             Long id,
@@ -67,6 +71,7 @@ public class BrandController {
     }
 
     @PatchMapping("/{id}/inactive")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public BrandResponseDto deactivate(
             @PathVariable
             Long id
@@ -76,6 +81,7 @@ public class BrandController {
     }
 
     @PatchMapping("/{id}/active")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public BrandResponseDto activate(
             @PathVariable
             Long id
@@ -85,6 +91,7 @@ public class BrandController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable

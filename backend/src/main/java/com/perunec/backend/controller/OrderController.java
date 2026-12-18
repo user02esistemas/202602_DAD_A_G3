@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -48,6 +49,7 @@ public class OrderController {
     }
 
     @GetMapping("/todos")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO')")
     public List<OrderResponseDto> getAllOrders() {
         return service.getAllOrders();
     }
@@ -72,6 +74,7 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ALMACENERO', 'CAJERO')")
     public OrderResponseDto updateStatus(
             @PathVariable Long id,
             @RequestParam(required = false) String status,

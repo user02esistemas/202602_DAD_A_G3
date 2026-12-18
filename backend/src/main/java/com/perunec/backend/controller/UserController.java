@@ -8,9 +8,11 @@ import com.perunec.backend.dto.UserResponseDto;
 import com.perunec.backend.dto.UserUpdateRequestDto;
 import com.perunec.backend.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/users")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 public class UserController {
 
     private final UserService service;

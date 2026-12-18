@@ -12,9 +12,11 @@ import com.perunec.backend.dto.SaleRequestDto;
 import com.perunec.backend.dto.SaleResponseDto;
 import com.perunec.backend.service.SaleService;
 import com.perunec.backend.service.EmailService;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/sales")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO')")
 public class SaleController {
 
     private final SaleService service;

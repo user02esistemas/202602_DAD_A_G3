@@ -1,17 +1,28 @@
 import api from "./api";
 
 export const getProducts = async (page = null) => {
-  const url = page !== null ? `/products?page=${page}` : "/products";
+	const url = page !== null ? `/products?page=${page}` : "/products";
   const response = await api.get(url);
   return response.data;
 };
 
+export const getInternalProducts = async (page = null) => {
+	const url = page !== null ? `/products?page=${page}` : "/products/internal";
+	const response = await api.get(url);
+	return response.data;
+};
+
 export const getProduct = async (id) => {
   const response = await api.get(
-    `/products/${id}`,
+		`/products/${id}`,
   );
 
   return response.data;
+};
+
+export const getInternalProduct = async (id) => {
+	const response = await api.get(`/products/internal/${id}`);
+	return response.data;
 };
 
 export const createProduct = async (formData) => {

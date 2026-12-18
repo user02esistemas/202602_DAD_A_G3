@@ -25,7 +25,7 @@ import {
   deleteSupplierOrder, 
   sendSupplierOrderEmail 
 } from "@/services/supplierOrderService";
-import { getProducts } from "@/services/productService";
+import { getInternalProducts } from "@/services/productService";
 import { getSuppliers } from "@/services/supplierService";
 import { SelectPickerButton } from "@/components/common/SelectPickerModal";
 
@@ -61,7 +61,7 @@ function SupplierOrdersPage() {
     try {
       const [ordersData, productsData, suppliersData] = await Promise.all([
         getSupplierOrders(),
-        getProducts(),
+        getInternalProducts(),
         getSuppliers()
       ]);
       setOrders(ordersData || []);

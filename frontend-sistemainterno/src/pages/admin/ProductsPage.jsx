@@ -14,8 +14,8 @@ import {
   activateProduct,
   createProduct,
   deactivateProduct,
-  getProduct,
-  getProducts,
+  getInternalProduct,
+  getInternalProducts,
   updateProduct,
 } from "@/services/productService";
 import { lookupSerial } from "@/services/productUnitService";
@@ -157,7 +157,7 @@ function ProductsPage() {
 
     try {
       // Llamamos al listado completo de productos
-      const productsResponse = await getProducts();
+      const productsResponse = await getInternalProducts();
       setProducts(Array.isArray(productsResponse) ? productsResponse : productsResponse.content || []);
     } catch (error) {
       console.error(error);
@@ -261,7 +261,7 @@ function ProductsPage() {
     await loadProducts();
     if (!selectedProductView) return;
     try {
-      const fresh = await getProduct(selectedProductView.id);
+      const fresh = await getInternalProduct(selectedProductView.id);
       setSelectedProductView(fresh);
     } catch (err) {
       console.error(err);

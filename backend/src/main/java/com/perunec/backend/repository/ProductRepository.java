@@ -25,6 +25,8 @@ public interface ProductRepository
 
     List<Product> findByActiveTrueOrderByIdAsc();
 
+    Optional<Product> findByIdAndActiveTrue(Long id);
+
     @Query("""
             SELECT p FROM Product p
             WHERE p.active = true

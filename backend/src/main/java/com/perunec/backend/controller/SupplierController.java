@@ -11,9 +11,11 @@ import com.perunec.backend.dto.SupplierUpdateRequestDto;
 import com.perunec.backend.service.SupplierService;
 
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/suppliers")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ALMACENERO')")
 public class SupplierController {
 
     private final SupplierService service;

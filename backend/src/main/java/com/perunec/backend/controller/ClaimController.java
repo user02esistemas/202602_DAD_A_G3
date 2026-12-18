@@ -5,6 +5,7 @@ import java.util.Map;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.perunec.backend.dto.ClaimRequestDto;
 import com.perunec.backend.dto.ClaimResponseDto;
 import com.perunec.backend.service.ClaimService;
@@ -26,11 +27,13 @@ public class ClaimController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO')")
     public List<ClaimResponseDto> getAllClaims() {
         return service.findAllClaims();
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ClaimResponseDto updateStatus(
             @PathVariable Long id,
             @RequestBody Map<String, String> body

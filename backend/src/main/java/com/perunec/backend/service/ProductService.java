@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import com.perunec.backend.dto.ProductCreateRequestDto;
 import com.perunec.backend.dto.ProductResponseDto;
+import com.perunec.backend.dto.PublicProductResponseDto;
 import com.perunec.backend.dto.ProductUpdateRequestDto;
 import com.perunec.backend.entity.Brand;
 import com.perunec.backend.entity.Category;
@@ -78,7 +79,19 @@ public class ProductService {
 				.collect(Collectors.toList());
 	}
 
-	public List<ProductResponseDto> suggestions(String query) {
+	public List<PublicProductResponseDto> findPublicCatalog(String query) {
+		return findPublic(query).stream()
+				.map(PublicProductResponseDto::from)
+				.toList();
+	}
+
+	public PublicProductResponseDto findPublicById(Long id) {
+		Product product = productRepository.findByIdAndActiveTrue(id)
+				.orElseThrow(() -> new RuntimeException("Producto no encontrado"));
+		return PublicProductResponseDto.from(toResponse(product));
+	}
+
+	public List<PublicProductResponseDto> suggestions(String query) {
 		if (query == null || query.trim().length() < 3) {
 			return List.of();
 		}
@@ -87,6 +100,7 @@ public class ProductService {
 				.stream()
 				.limit(5)
 				.map(this::toResponse)
+				.map(PublicProductResponseDto::from)
 				.collect(Collectors.toList());
 	}
 

@@ -13,6 +13,7 @@ import com.perunec.backend.dto.CategoryUpdateRequestDto;
 import com.perunec.backend.service.CategoryService;
 
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/categories")
@@ -38,6 +39,7 @@ public class CategoryController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO', 'REPARTIDOR', 'PERSONAL')")
     public CategoryResponseDto getById(
             @PathVariable
             Long id
@@ -49,6 +51,7 @@ public class CategoryController {
     @PostMapping(
             consumes = "multipart/form-data"
     )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public CategoryResponseDto create(
             @Valid
             @RequestPart("data")
@@ -64,6 +67,7 @@ public class CategoryController {
             value = "/{id}",
             consumes = "multipart/form-data"
     )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public CategoryResponseDto update(
             @PathVariable
             Long id,
@@ -78,6 +82,7 @@ public class CategoryController {
     }
 
     @PatchMapping("/{id}/inactive")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public CategoryResponseDto deactivate(
             @PathVariable
             Long id
@@ -87,6 +92,7 @@ public class CategoryController {
     }
 
     @PatchMapping("/{id}/active")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public CategoryResponseDto activate(
             @PathVariable
             Long id
@@ -96,6 +102,7 @@ public class CategoryController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable

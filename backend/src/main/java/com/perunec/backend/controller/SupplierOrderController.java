@@ -9,9 +9,11 @@ import com.perunec.backend.dto.SupplierOrderRequestDto;
 import com.perunec.backend.dto.SupplierOrderResponseDto;
 import com.perunec.backend.dto.SupplierOrderReceiptDto;
 import com.perunec.backend.service.SupplierOrderService;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/supplier-orders")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ALMACENERO')")
 public class SupplierOrderController {
 
     private final SupplierOrderService service;

@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api")
@@ -25,11 +26,13 @@ public class CarouselSlideController {
 
     // Endpoints administrativos para el CRUD
     @GetMapping("/admin/carousel")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public List<CarouselSlideDto> getAllSlides() {
         return carouselSlideService.getAllSlides();
     }
 
     @PostMapping(value = "/admin/carousel", consumes = "multipart/form-data")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @ResponseStatus(HttpStatus.CREATED)
     public CarouselSlideDto createSlide(
             @RequestPart("data") CarouselSlideDto dto,
@@ -39,6 +42,7 @@ public class CarouselSlideController {
     }
 
     @PutMapping(value = "/admin/carousel/{id}", consumes = "multipart/form-data")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public CarouselSlideDto updateSlide(
             @PathVariable Long id,
             @RequestPart("data") CarouselSlideDto dto,
@@ -48,6 +52,7 @@ public class CarouselSlideController {
     }
 
     @DeleteMapping("/admin/carousel/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSlide(@PathVariable Long id) {
         carouselSlideService.deleteSlide(id);

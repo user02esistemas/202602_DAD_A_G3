@@ -10,10 +10,12 @@ import java.util.List;
 
 import com.perunec.backend.dto.ProductCreateRequestDto;
 import com.perunec.backend.dto.ProductResponseDto;
+import com.perunec.backend.dto.PublicProductResponseDto;
 import com.perunec.backend.dto.ProductUpdateRequestDto;
 import com.perunec.backend.service.ProductService;
 
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/products")
@@ -28,31 +30,33 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getAll(
-            @RequestParam(required = false)
-            Integer page,
-            @RequestParam(required = false)
-            String buscar
-    ) {
-        if (buscar != null) {
-            return ResponseEntity.ok(service.findPublic(buscar));
-        }
-        if (page == null) {
-            return ResponseEntity.ok(service.findAll());
-        }
-        return ResponseEntity.ok(service.findAll(page));
+    public List<PublicProductResponseDto> getPublicCatalog(
+            @RequestParam(required = false) String buscar) {
+        return service.findPublicCatalog(buscar);
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO')")
+    public Page<ProductResponseDto> getInternalPage(@RequestParam int page) {
+        return service.findAll(page);
+    }
+
+    @GetMapping("/internal")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO')")
+    public List<ProductResponseDto> getInternalCatalog() {
+        return service.findAll();
     }
 
     @GetMapping("/public")
-    public List<ProductResponseDto> publicProducts(
+    public List<PublicProductResponseDto> publicProducts(
             @RequestParam(required = false)
             String buscar
     ) {
-        return service.findPublic(buscar);
+        return service.findPublicCatalog(buscar);
     }
 
     @GetMapping("/sugerencias")
-    public List<ProductResponseDto> suggestions(
+    public List<PublicProductResponseDto> suggestions(
             @RequestParam
             String query
     ) {
@@ -60,18 +64,20 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ProductResponseDto getById(
-            @PathVariable
-            Long id
-    ) {
+    public PublicProductResponseDto getPublicById(@PathVariable Long id) {
+        return service.findPublicById(id);
+    }
 
+    @GetMapping("/internal/{id}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO', 'ALMACENERO')")
+    public ProductResponseDto getInternalById(@PathVariable Long id) {
         return service.findById(id);
-
     }
 
     @PostMapping(
             consumes = "multipart/form-data"
     )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ProductResponseDto create(
 
             @Valid
@@ -104,6 +110,7 @@ public class ProductController {
             value = "/{id}",
             consumes = "multipart/form-data"
     )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ProductResponseDto update(
 
             @PathVariable
@@ -137,6 +144,7 @@ public class ProductController {
     }
 
     @PatchMapping("/{id}/inactive")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ProductResponseDto deactivate(
             @PathVariable
             Long id
@@ -147,6 +155,7 @@ public class ProductController {
     }
 
     @PatchMapping("/{id}/active")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ProductResponseDto activate(
             @PathVariable
             Long id
@@ -157,6 +166,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable
