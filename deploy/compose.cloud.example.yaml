@@ -1,0 +1,85 @@
+name: perunec-cloud
+
+services:
+  db:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PERUNEC_DB_NAME:?Set database name}
+      POSTGRES_USER: ${PERUNEC_DB_USER:?Set database user}
+      POSTGRES_PASSWORD: ${PERUNEC_DB_PASSWORD:?Set a strong database password in the host secret store}
+    volumes:
+      - postgres_cloud_data:/var/lib/postgresql
+    networks: [data_private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ${PERUNEC_BACKEND_IMAGE:?Set an immutable backend image tag}
+    restart: unless-stopped
+    environment:
+      TZ: America/Lima
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${PERUNEC_DB_NAME:?Set database name}
+      SPRING_DATASOURCE_USERNAME: ${PERUNEC_DB_USER:?Set database user}
+      SPRING_DATASOURCE_PASSWORD: ${PERUNEC_DB_PASSWORD:?Set database password}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: none
+      SPRING_JPA_SHOW_SQL: "false"
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: WARN
+      JWT_SECRET: ${PERUNEC_JWT_SECRET:?Set a unique randomly generated JWT secret of at least 256 bits}
+      BREVO_API_KEY: ${PERUNEC_BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${PERUNEC_BREVO_SENDER_EMAIL:-}
+      FILE_UPLOAD_DIR: /app/uploads/products
+    volumes:
+      - backend_uploads:/app/uploads/products
+    networks: [data_private, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8080/api/products/public"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  web-interno:
+    image: ${PERUNEC_WEB_IMAGE:?Set an immutable internal web image tag}
+    restart: unless-stopped
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PERUNEC_WEB_DOMAIN: ${PERUNEC_WEB_DOMAIN:?Set internal system DNS name}
+      PERUNEC_API_DOMAIN: ${PERUNEC_API_DOMAIN:?Set API DNS name}
+      PERUNEC_ACME_EMAIL: ${PERUNEC_ACME_EMAIL:?Set certificate contact email}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.cloud:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  data_private:
+    internal: true
+  edge:
+
+volumes:
+  postgres_cloud_data:
+  backend_uploads:
+  caddy_data:
+  caddy_config:

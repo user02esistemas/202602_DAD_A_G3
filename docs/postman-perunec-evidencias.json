@@ -1,0 +1,45 @@
+{
+  "info": {
+    "_postman_id": "c304f49e-682e-4d31-bd9a-9db165d21ef3",
+    "name": "PeruNec - Evidencias JWT, validacion y roles",
+    "description": "Casos de autenticacion, respuesta HTTP y acceso por rol. No contiene credenciales. La configuracion actual responde 403 para solicitudes anonimas protegidas; JWT y roles requieren cuentas de prueba validas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8088"},
+    {"key": "adminToken", "value": ""},
+    {"key": "clientToken", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "1 - Login administrador (guardar JWT)",
+      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/api/auth/login"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Login autorizado responde 200', () => pm.response.to.have.status(200));", "if (pm.response.code === 200) pm.collectionVariables.set('adminToken', pm.response.json().token);"]}}]
+    },
+    {
+      "name": "2 - Catalogo publico (200)",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/products/public"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Catalogo responde 200', () => pm.response.to.have.status(200));", "pm.test('Respuesta JSON', () => pm.response.to.be.json);"]}}]
+    },
+    {
+      "name": "3 - Login con JSON invalido (400)",
+      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/api/auth/login"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Validacion responde 400', () => pm.response.to.have.status(400));"]}}]
+    },
+    {
+      "name": "4 - Usuarios sin token (401 esperado; hoy se observo 403)",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/users"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Endpoint administrativo bloquea anonimo', () => pm.expect([401,403]).to.include(pm.response.code));", "pm.test('Anotar comportamiento 401/403', () => pm.collectionVariables.set('anonymousStatusObserved', String(pm.response.code)));"]}}]
+    },
+    {
+      "name": "5 - Usuarios con token cliente (403)",
+      "request": {"method": "GET", "header": [{"key": "Authorization", "value": "Bearer {{clientToken}}"}], "url": "{{baseUrl}}/api/users"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Cliente sin privilegio responde 403', () => pm.response.to.have.status(403));"]}}]
+    },
+    {
+      "name": "6 - Productos publicos desde cliente (200; compatibilidad movil)",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/products/public"},
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Catalogo publico sigue accesible', () => pm.response.to.have.status(200));"]}}]
+    }
+  ]
+}
